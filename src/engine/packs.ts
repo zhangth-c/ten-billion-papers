@@ -76,11 +76,11 @@ export interface RarityChoiceContext {
 }
 
 const CHOICE_TIER_EXPONENTS: readonly [number, number, number, number, number] = [
-  -0.45,
-  0.28,
+  -0.32,
+  0.24,
+  0.42,
   0.5,
-  0.62,
-  0.84,
+  0.56,
 ];
 
 export function computeChoiceQualityMultiplier(ctx?: RarityChoiceContext): number {

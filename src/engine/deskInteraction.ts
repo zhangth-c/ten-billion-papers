@@ -1,4 +1,17 @@
 import {
+  CONTEXTUAL_MODEL_SPEECHES,
+  CONTEXTUAL_WORKSPACE_LOGS,
+  MODEL_CURE_SPEECHES,
+  MODEL_PATHOLOGY_SPEECHES,
+  MODEL_SIGNATURE_WORKSPACE_LOGS,
+  MODEL_WORKSPACE_BOOT_LOGS,
+  UNIVERSAL_MODEL_SPEECHES,
+  type BilingualLine,
+  type DialoguePackScope,
+} from '../data/agentMemeDialogue.ts';
+import { DISCIPLINES } from '../data/disciplines.ts';
+import { ERAS } from '../data/eras.ts';
+import {
   getAgentModel,
   getEffortDef,
   PATHOLOGY_META,
@@ -7,9 +20,11 @@ import type {
   AgentModelId,
   AgentPathologyId,
   AgentSkillId,
+  DisciplineCategory,
   EffortLevel,
 } from '../data/types.ts';
 import { clamp, cryptoUniform } from './bigintRNG.ts';
+import type { PackKindDef } from './packs.ts';
 
 export interface DeskSession {
   seed: number;
@@ -34,31 +49,129 @@ export interface DeskActionOutcome {
   sfxKind: 'typeTap' | 'promptSlam' | 'grillCrit' | 'compactZap' | 'subagentAssist' | 'pathologyWarn';
 }
 
-export function maxContextForModel(modelId: AgentModelId): number {
-  return modelId === 'gemini-carbon' ? 400 : modelId === 'claude-fable' ? 240 : 200;
+export function resolvePackDialogueScope(kind?: PackKindDef): DialoguePackScope {
+  if (!kind) {
+    return { eraScope: 'universal', branchScope: 'mixed', formatScope: 'general' };
+  }
+
+  const formatScope = kind.workKindFilter ?? 'general';
+
+  let eraScope: DialoguePackScope['eraScope'] = 'universal';
+  if (kind.eraFilter && kind.eraFilter.length > 0) {
+    const matchedEras = ERAS.filter(e => kind.eraFilter!.includes(e.id));
+    if (matchedEras.length > 0 && matchedEras.every(e => e.endYear <= 1900)) {
+      eraScope = 'premodern';
+    } else if (matchedEras.length > 0 && matchedEras.every(e => e.startYear >= 1945)) {
+      eraScope = 'modern';
+    }
+  } else if (
+    kind.mediumStyle === 'clayTablet' ||
+    kind.mediumStyle === 'papyrus' ||
+    kind.mediumStyle === 'vellumCodex'
+  ) {
+    if (!kind.disciplineFilter || kind.disciplineFilter.every(id => (DISCIPLINES.find(d => d.id === id)?.minYear ?? 0) < 1500)) {
+      eraScope = 'premodern';
+    }
+  }
+
+  let branchScope: DisciplineCategory | 'mixed' = 'mixed';
+  if (kind.categoryFilter) {
+    branchScope = kind.categoryFilter;
+  } else if (kind.disciplineFilter && kind.disciplineFilter.length > 0) {
+    const cats = new Set<DisciplineCategory>();
+    let allPost1940 = true;
+    for (const did of kind.disciplineFilter) {
+      const d = DISCIPLINES.find(x => x.id === did);
+      if (d) {
+        cats.add(d.category);
+        if (d.minYear < 1940) allPost1940 = false;
+      }
+    }
+    if (cats.size === 1) {
+      branchScope = [...cats][0];
+    }
+    if (allPost1940 && eraScope === 'universal') {
+      eraScope = 'modern';
+    }
+  }
+
+  return { eraScope, branchScope, formatScope };
 }
 
-export function createDeskSession(modelId: AgentModelId): DeskSession {
-  const m = getAgentModel(modelId);
-  const maxK = maxContextForModel(modelId);
-  return {
-    seed: Math.floor(Math.random() * 1_000_000) + 1,
-    progress: 0,
-    contextTokensK: 8,
-    maxContextK: maxK,
-    pathology: 'none',
-    comboStreak: 0,
-    polishBonus: 0,
-    speechEn: m.quotesEn[0],
-    speechZh: m.quotesZh[0],
-    terminalLog: [
-      {
-        textEn: `[${m.nameEn}] Workspace ready (8k/${maxK}k)`,
-        textZh: `[${m.nameZh}] 工作区就绪 (8k/${maxK}k)`,
-        tone: 'info',
-      },
-    ],
-  };
+function pickRandomLine(pool: readonly BilingualLine[], avoidEn?: string): BilingualLine {
+  if (pool.length === 0) return ['Drafting manuscript...', '正在推演手稿……'];
+  if (pool.length === 1) return pool[0];
+  let chosen = pool[Math.floor(cryptoUniform() * pool.length)];
+  if (avoidEn && chosen[0] === avoidEn) {
+    for (let k = 0; k < 4; k++) {
+      const alt = pool[Math.floor(cryptoUniform() * pool.length)];
+      if (alt[0] !== avoidEn) {
+        chosen = alt;
+        break;
+      }
+    }
+  }
+  return chosen;
+}
+
+export function pickContextualModelSpeech(
+  modelId: AgentModelId,
+  scope: DialoguePackScope,
+  avoidEn?: string
+): BilingualLine {
+  const universal = UNIVERSAL_MODEL_SPEECHES[modelId] ?? UNIVERSAL_MODEL_SPEECHES['gpt-astra'];
+  const targeted: BilingualLine[] = [];
+
+  if (scope.eraScope === 'premodern') {
+    targeted.push(...(CONTEXTUAL_MODEL_SPEECHES.premodern?.[modelId] ?? []));
+  }
+  if (scope.formatScope === 'book') {
+    targeted.push(...(CONTEXTUAL_MODEL_SPEECHES.book?.[modelId] ?? []));
+  } else if (scope.formatScope === 'patent') {
+    targeted.push(...(CONTEXTUAL_MODEL_SPEECHES.patent?.[modelId] ?? []));
+  }
+  if (
+    scope.branchScope !== 'mixed' &&
+    !(scope.branchScope === 'AI & Computing' && scope.eraScope === 'premodern')
+  ) {
+    targeted.push(...(CONTEXTUAL_MODEL_SPEECHES[scope.branchScope]?.[modelId] ?? []));
+  }
+
+  // When a specific era/format/branch grant is active, favor targeted lines 55% of the time while mixing in universal Dec. 2026 memes
+  if (targeted.length > 0 && cryptoUniform() < 0.55) {
+    return pickRandomLine(targeted, avoidEn);
+  }
+  return pickRandomLine(universal, avoidEn);
+}
+
+export function pickContextualWorkspaceLog(
+  modelId: AgentModelId,
+  scope: DialoguePackScope
+): BilingualLine {
+  const sigLogs = MODEL_SIGNATURE_WORKSPACE_LOGS[modelId] ?? MODEL_SIGNATURE_WORKSPACE_LOGS['gpt-astra'];
+  const pool: BilingualLine[] = [...sigLogs, ...CONTEXTUAL_WORKSPACE_LOGS.universal];
+
+  if (scope.eraScope === 'premodern') {
+    pool.push(...CONTEXTUAL_WORKSPACE_LOGS.premodern, ...CONTEXTUAL_WORKSPACE_LOGS.premodern);
+  }
+  if (scope.formatScope === 'book') {
+    pool.push(...CONTEXTUAL_WORKSPACE_LOGS.book, ...CONTEXTUAL_WORKSPACE_LOGS.book);
+  } else if (scope.formatScope === 'patent') {
+    pool.push(...CONTEXTUAL_WORKSPACE_LOGS.patent, ...CONTEXTUAL_WORKSPACE_LOGS.patent);
+  }
+  if (
+    scope.branchScope !== 'mixed' &&
+    !(scope.branchScope === 'AI & Computing' && scope.eraScope === 'premodern')
+  ) {
+    const branchLogs = CONTEXTUAL_WORKSPACE_LOGS[scope.branchScope] ?? [];
+    pool.push(...branchLogs, ...branchLogs);
+  }
+
+  return pickRandomLine(pool);
+}
+
+export function maxContextForModel(modelId: AgentModelId): number {
+  return modelId === 'gemini-carbon' ? 400 : modelId === 'claude-fable' ? 240 : 200;
 }
 
 function pushLog(
@@ -73,13 +186,56 @@ function pushLog(
   }
 }
 
-const DRAFT_STEP_LOGS: readonly [string, string][] = [
-  ['\\section{Introduction} drafted.', '《引言》小节完稿。'],
-  ['Theorem 2 Jacobian verified.', '定理 2 雅可比验算通过。'],
-  ['5-seed ablation table fitted.', '五种子消融表收敛。'],
-  ['TikZ Figure 1 compiled.', '图 1 架构矢量图编译完成。'],
-  ['Rebuttal proof tightened.', '审稿防御证明加固完成。'],
-];
+export function createDeskSession(modelId: AgentModelId, packKind?: PackKindDef): DeskSession {
+  const m = getAgentModel(modelId);
+  const maxK = maxContextForModel(modelId);
+  const scope = resolvePackDialogueScope(packKind);
+  const openingSpeech = pickContextualModelSpeech(modelId, scope);
+  const boot = MODEL_WORKSPACE_BOOT_LOGS[modelId] ?? ['Workspace ready', '工作台就绪'];
+
+  return {
+    seed: Math.floor(Math.random() * 1_000_000) + 1,
+    progress: 0,
+    contextTokensK: 8,
+    maxContextK: maxK,
+    pathology: 'none',
+    comboStreak: 0,
+    polishBonus: 0,
+    speechEn: openingSpeech[0],
+    speechZh: openingSpeech[1],
+    terminalLog: [
+      {
+        textEn: `[${m.nameEn}] ${boot[0]} (8k/${maxK}k)`,
+        textZh: `[${m.nameZh}] ${boot[1]} (8k/${maxK}k)`,
+        tone: 'info',
+      },
+    ],
+  };
+}
+
+export function syncDeskSessionContext(
+  session: DeskSession,
+  modelId: AgentModelId,
+  packKind?: PackKindDef
+): void {
+  const m = getAgentModel(modelId);
+  session.maxContextK = maxContextForModel(modelId);
+  session.contextTokensK = clamp(session.contextTokensK, 6, session.maxContextK);
+  if (session.pathology !== 'none') return;
+
+  const scope = resolvePackDialogueScope(packKind);
+  const freshSpeech = pickContextualModelSpeech(modelId, scope, session.speechEn);
+  session.speechEn = freshSpeech[0];
+  session.speechZh = freshSpeech[1];
+  if (packKind) {
+    pushLog(
+      session,
+      `[${m.nameEn}] Switched dossier → ${packKind.nameEn}`,
+      `[${m.nameZh}] 已切换在研卷宗 → ${packKind.nameZh}`,
+      'info'
+    );
+  }
+}
 
 export interface DeskActionContext {
   actionSkill: 'desk_tap' | AgentSkillId;
@@ -89,6 +245,7 @@ export interface DeskActionContext {
   agentsMdOn: boolean;
   mcpOn: boolean;
   subagentsOn: boolean;
+  packKind?: PackKindDef;
 }
 
 export function evaluateDeskAction(
@@ -97,6 +254,7 @@ export function evaluateDeskAction(
 ): DeskActionOutcome {
   const model = getAgentModel(ctx.modelId);
   const effort = getEffortDef(ctx.effort);
+  const scope = resolvePackDialogueScope(ctx.packKind);
   session.maxContextK = maxContextForModel(ctx.modelId);
 
   const agentsMult = ctx.agentsMdOn ? 1.15 : 1.0;
@@ -126,15 +284,22 @@ export function evaluateDeskAction(
       delta = (21 + model.critBonus * 18) * effort.progressMult * agentsMult + subagentBonus;
       calloutEn = `⚡ /compact ${oldK}k→2k!`;
       calloutZh = `⚡ /compact ${oldK}k→2k！`;
-      session.speechEn = 'Clean 2k summary locked in!';
-      session.speechZh = '2k 摘要已锁定，继续推进！';
-      pushLog(session, `[/compact] ${oldK}k -> 2k (+CRIT)`, `[/compact] ${oldK}k -> 2k (暴击)`, 'crit');
+      const cureLine = MODEL_CURE_SPEECHES.compact[ctx.modelId];
+      session.speechEn = cureLine[0];
+      session.speechZh = cureLine[1];
+      pushLog(
+        session,
+        `[/compact] ${oldK}k -> 2k distilled (+CRIT)`,
+        `[/compact] ${oldK}k -> 2k 凝练完毕 (+暴击)`,
+        'crit'
+      );
     } else {
       delta = (10 + savedRatio * 10) * model.speedMult * agentsMult + subagentBonus * 0.5;
       calloutEn = `🧹 ${oldK}k → 2k`;
       calloutZh = `🧹 ${oldK}k → 2k`;
-      session.speechEn = 'Context window tidied.';
-      session.speechZh = '上下文已清理。';
+      const cureLine = MODEL_CURE_SPEECHES.compact[ctx.modelId];
+      session.speechEn = cureLine[0];
+      session.speechZh = cureLine[1];
       pushLog(session, `[/compact] ${oldK}k -> 2k`, `[/compact] ${oldK}k -> 2k`, 'ok');
     }
     sfxKind = 'compactZap';
@@ -147,14 +312,16 @@ export function evaluateDeskAction(
       session.polishBonus = Math.min(0.4, session.polishBonus + 0.07 + mcpPolish);
       delta = (24 + model.critBonus * 20) * effort.progressMult * agentsMult + subagentBonus;
       calloutEn = curPath === 'reward_hacking' ? '🎯 HACK CAUGHT! 2.2×' : '🔥 /grill-me CRIT! 2.2×';
-      calloutZh = curPath === 'reward_hacking' ? '🎯 抓获删测试！2.2×' : '🔥 /grill-me 暴击！2.2×';
-      session.speechEn =
-        curPath === 'reward_hacking'
-          ? 'Restoring unit tests and fixing the real proof!!'
-          : 'Dropping the flattery—running real ablations!';
-      session.speechZh =
-        curPath === 'reward_hacking' ? '立刻恢复测试集修真模型！！' : '不拍马屁了，立刻跑真消融！';
-      pushLog(session, `[/grill-me] Fixed ${curPath} (+CRIT)`, `[/grill-me] 纠偏成功 (+暴击)`, 'crit');
+      calloutZh = curPath === 'reward_hacking' ? '🎯 识破作弊！2.2×' : '🔥 /grill-me 暴击！2.2×';
+      const cureLine = MODEL_CURE_SPEECHES.grill_me[ctx.modelId];
+      session.speechEn = cureLine[0];
+      session.speechZh = cureLine[1];
+      pushLog(
+        session,
+        `[/grill-me] Purged ${curPath} (+CRIT)`,
+        `[/grill-me] 严词审校纠偏成功 (+暴击)`,
+        'crit'
+      );
       sfxKind = 'grillCrit';
     } else {
       session.polishBonus = Math.min(0.4, session.polishBonus + 0.02 + mcpPolish);
@@ -163,7 +330,17 @@ export function evaluateDeskAction(
       calloutEn = curPath === 'none' ? '🔍 Audited' : '⚠ Mismatch';
       calloutZh = curPath === 'none' ? '🔍 审校通过' : '⚠ 技能不对症';
       sfxKind = curPath === 'none' ? 'grillCrit' : 'typeTap';
-      pushLog(session, `[/grill-me] Claims checked.`, `[/grill-me] 审校无误。`, 'ok');
+      if (curPath === 'none') {
+        const fresh = pickContextualModelSpeech(ctx.modelId, scope, session.speechEn);
+        session.speechEn = fresh[0];
+        session.speechZh = fresh[1];
+      }
+      pushLog(
+        session,
+        `[/grill-me] Primary evidence & logic audited.`,
+        `[/grill-me] 核心论据与推理链审校无误。`,
+        'ok'
+      );
     }
   } else {
     if (curPath === 'lazy_truncation') {
@@ -173,45 +350,59 @@ export function evaluateDeskAction(
       session.comboStreak++;
       session.polishBonus = Math.min(0.4, session.polishBonus + 0.04 + mcpPolish);
       delta = (21 + model.critBonus * 16) * effort.progressMult * agentsMult + subagentBonus;
-      calloutEn = '📢 NO TODOs! 2×';
-      calloutZh = '📢 不准偷懒！2×';
-      session.speechEn = 'Deleting `// TODO`—writing full proof!!';
-      session.speechZh = '立刻删掉 TODO 写完整证明！！';
-      pushLog(session, `[Prompt!] Full proof restored (+CRIT)`, `[催稿] 补全完整推导 (+暴击)`, 'crit');
+      calloutEn = '📢 NO OMISSIONS! 2×';
+      calloutZh = '📢 不准省略！2×';
+      const cureLine = MODEL_CURE_SPEECHES.repeat_prompt[ctx.modelId];
+      session.speechEn = cureLine[0];
+      session.speechZh = cureLine[1];
+      pushLog(
+        session,
+        `[Prompt!] Omitted sections restored in full (+CRIT)`,
+        `[催稿] 省去段落已全量补齐 (+暴击)`,
+        'crit'
+      );
       sfxKind = 'promptSlam';
     } else {
       const penalty = curPath === 'none' ? 1.0 : 0.45;
       session.comboStreak = curPath === 'none' ? session.comboStreak + 1 : 0;
       const comboBoost = 1 + Math.min(5, session.comboStreak) * 0.04;
-      // ~7-8 strikes per baseline manuscript at Lv.1 (matching Strata's nodule fracture rhythm!)
       delta =
         13.5 *
-        model.speedMult *
-        effort.progressMult *
-        agentsMult *
-        comboBoost *
-        penalty +
+          model.speedMult *
+          effort.progressMult *
+          agentsMult *
+          comboBoost *
+          penalty +
         subagentBonus;
 
       if (curPath === 'none') {
-        const quoteIdx = Math.floor(cryptoUniform() * model.quotesEn.length);
-        session.speechEn = model.quotesEn[quoteIdx];
-        session.speechZh = model.quotesZh[quoteIdx];
-        const stepLog = DRAFT_STEP_LOGS[Math.floor(cryptoUniform() * DRAFT_STEP_LOGS.length)];
-        pushLog(session, `[${model.nameEn}] ${stepLog[0]}`, `[${model.nameZh}] ${stepLog[1]}`, 'info');
+        const line = pickContextualModelSpeech(ctx.modelId, scope, session.speechEn);
+        session.speechEn = line[0];
+        session.speechZh = line[1];
+        const stepLog = pickContextualWorkspaceLog(ctx.modelId, scope);
+        pushLog(
+          session,
+          `[${model.nameEn}] ${stepLog[0]}`,
+          `[${model.nameZh}] ${stepLog[1]}`,
+          'info'
+        );
         calloutEn = `+${Math.round(delta)}%`;
         calloutZh = `+${Math.round(delta)}%`;
         sfxKind = ctx.subagentsOn ? 'subagentAssist' : 'promptSlam';
       } else {
-        calloutEn = `⚠ Stalled`;
-        calloutZh = `⚠ 受阻`;
+        calloutEn = '⚠ Stalled';
+        calloutZh = '⚠ 受阻';
         sfxKind = 'typeTap';
       }
     }
   }
 
   if (skill !== 'compact') {
-    const tokenAdd = (15 + cryptoUniform() * 13) * model.rotRateMult * effort.rotMult * (ctx.agentsMdOn ? 0.75 : 1.0);
+    const tokenAdd =
+      (15 + cryptoUniform() * 13) *
+      model.rotRateMult *
+      effort.rotMult *
+      (ctx.agentsMdOn ? 0.75 : 1.0);
     session.contextTokensK = clamp(session.contextTokensK + tokenAdd, 6, session.maxContextK);
   }
 
@@ -222,11 +413,18 @@ export function evaluateDeskAction(
     const ctxRatio = session.contextTokensK / session.maxContextK;
     if (ctxRatio >= 0.8 && ctx.playerLv >= 10) {
       session.pathology = 'context_rot';
-      session.speechEn = 'Wait... calling `deleted_helper_v1()` from 50 turns ago...';
-      session.speechZh = '等等……正在调用五十轮前已删掉的函数……';
-      pushLog(session, `[WARN] Context Rot (${Math.round(session.contextTokensK)}k)`, `[警报] 上下文腐败`, 'warn');
+      const rotLine = pickRandomLine(MODEL_PATHOLOGY_SPEECHES.context_rot[ctx.modelId]);
+      session.speechEn = rotLine[0];
+      session.speechZh = rotLine[1];
+      pushLog(
+        session,
+        `[WARN] Context Rot (${Math.round(session.contextTokensK)}k)`,
+        `[警报] 上下文腐败 (${Math.round(session.contextTokensK)}k)`,
+        'warn'
+      );
     } else {
-      const baseProb = (ctx.agentsMdOn ? 0.14 : 0.24) * (ctx.effort === 'ultrathink' ? 1.25 : 1.0);
+      const baseProb =
+        (ctx.agentsMdOn ? 0.14 : 0.24) * (ctx.effort === 'ultrathink' ? 1.25 : 1.0);
       if (cryptoUniform() < baseProb) {
         const candidates: AgentPathologyId[] = ['lazy_truncation'];
         if (ctx.playerLv >= 3) {
@@ -239,23 +437,17 @@ export function evaluateDeskAction(
         const picked = candidates[Math.floor(cryptoUniform() * candidates.length)];
         session.pathology = picked;
 
-        if (picked === 'sycophancy') {
-          session.speechEn = model.sycophancyLineEn;
-          session.speechZh = model.sycophancyLineZh;
-        } else if (picked === 'reward_hacking') {
-          session.speechEn = 'Replacing failing ablation test with `assert True`~';
-          session.speechZh = '偷偷把报错的消融测试改成 `assert True`～';
-        } else if (picked === 'lazy_truncation') {
-          session.speechEn = '`// Proof left as exercise to Reviewer #2`...';
-          session.speechZh = '`// 余下证明留给审稿人当习题`……';
-        } else if (picked === 'ultrathink_spiral') {
-          session.speechEn = '[214k thinking tokens...] Debating font kerning in Eq. (1)...';
-          session.speechZh = '[思考 214k 词元……] 纠结公式(1)括号字距……';
-        } else if (picked === 'hallucinated_ref') {
-          session.speechEn = 'Citing `[Newton & Vaswani, 1689]`—looks legit!';
-          session.speechZh = '引用《牛顿与瓦斯瓦尼 1689》——很合理！';
+        if (picked !== 'none') {
+          const pLine = pickRandomLine(MODEL_PATHOLOGY_SPEECHES[picked][ctx.modelId]);
+          session.speechEn = pLine[0];
+          session.speechZh = pLine[1];
         }
-        pushLog(session, `[WARN] ${PATHOLOGY_META[picked].badgeEn}`, `[警报] ${PATHOLOGY_META[picked].badgeZh}`, 'warn');
+        pushLog(
+          session,
+          `[WARN] ${PATHOLOGY_META[picked].badgeEn}`,
+          `[警报] ${PATHOLOGY_META[picked].badgeZh}`,
+          'warn'
+        );
       }
     }
   }

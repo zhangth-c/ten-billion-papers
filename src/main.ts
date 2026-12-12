@@ -17,6 +17,7 @@ import type {
 import {
   createDeskSession,
   evaluateDeskAction,
+  syncDeskSessionContext,
   type DeskSession,
 } from './engine/deskInteraction.ts';
 import { decodeDoiSeal, readDoiSealFromImage } from './engine/doiSealCodec.ts';
@@ -116,8 +117,13 @@ function syncDocumentMeta(): void {
 }
 syncDocumentMeta();
 
+function activePackKind() {
+  ensureValidSelectedPack(state);
+  return parsePackKey(state.selectedPackKey).kind;
+}
+
 let activeTab: ActiveTab = 'desk';
-let deskSession: DeskSession = createDeskSession(state.activeModel);
+let deskSession: DeskSession = createDeskSession(state.activeModel, activePackKind());
 let revealSession: RevealSession | null = null;
 let inspectLibraryCard: PaperCard | null = null;
 let unmountPlateCleanup: (() => void) | null = null;
@@ -212,13 +218,14 @@ function maybeTriggerLevelUpModal(): void {
       onActivateModel: modelId => {
         if (isModelUnlocked(state, modelId)) {
           state.activeModel = modelId;
-          deskSession = createDeskSession(modelId);
+          deskSession = createDeskSession(modelId, activePackKind());
           saveGameState(state);
           renderApp();
         }
       },
       onJumpToPack: packKey => {
         state.selectedPackKey = packKey;
+        syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
         activeTab = 'desk';
         revealSession = null;
         saveGameState(state);
@@ -320,7 +327,7 @@ async function executePublishPack(packKey: string, batchQty = 1, isRalphAll = fa
       }
 
       state.stats.ralphLoopsRun++;
-      deskSession = createDeskSession(state.activeModel);
+      deskSession = createDeskSession(state.activeModel, activePackKind());
       checkTrophiesAndNotify();
       saveGameState(state);
 
@@ -390,7 +397,7 @@ async function executePublishPack(packKey: string, batchQty = 1, isRalphAll = fa
 
     if (qty > 1) state.stats.worktreeBlitzes++;
     const reg = registerPublishedPapers(state, drawn, kind, qty, TICKS_PER_PACK_OPEN, epoName);
-    deskSession = createDeskSession(state.activeModel);
+    deskSession = createDeskSession(state.activeModel, activePackKind());
     checkTrophiesAndNotify();
     saveGameState(state);
 
@@ -477,6 +484,7 @@ function handleDeskSkillAction(actionSkill: 'desk_tap' | AgentSkillId): void {
     agentsMdOn: state.agentsMdEnabled,
     mcpOn: state.mcpEnabled,
     subagentsOn: state.subagentsEnabled,
+    packKind: activePackKind(),
   });
 
   state.stats.deskClicks++;
@@ -577,7 +585,7 @@ function openSaveBackupModal(): void {
     Object.assign(state, decoded);
     rebuildRuntimeSets(state);
     lastCelebratedLv = state.scholarLv;
-    deskSession = createDeskSession(state.activeModel);
+    deskSession = createDeskSession(state.activeModel, activePackKind());
     saveGameState(state);
     backdrop.remove();
     renderApp();
@@ -595,7 +603,7 @@ function openSaveBackupModal(): void {
     rebuildRuntimeSets(state);
     lastCelebratedLv = 1;
     revealSession = null;
-    deskSession = createDeskSession(state.activeModel);
+    deskSession = createDeskSession(state.activeModel, activePackKind());
     saveGameState(state);
     backdrop.remove();
     renderApp();
@@ -1124,7 +1132,7 @@ function mountDeskView(container: HTMLElement): void {
       }
       sfx.nav();
       state.activeModel = mid;
-      deskSession = createDeskSession(mid);
+      deskSession = createDeskSession(mid, activePackKind());
       saveGameState(state);
       renderApp();
     });
@@ -1145,6 +1153,7 @@ function mountDeskView(container: HTMLElement): void {
     btn.addEventListener('click', () => {
       sfx.nav();
       state.selectedPackKey = btn.dataset.selectPack!;
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
       saveGameState(state);
       renderApp();
     });
@@ -1293,6 +1302,7 @@ function mountGrantsView(container: HTMLElement): void {
     state.canonClaimedMilestone = availMilestone;
     addPackToQueue(state, milestonePack, 1);
     state.selectedPackKey = milestonePack;
+    syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
     saveGameState(state);
     renderApp();
   });
@@ -1308,6 +1318,7 @@ function mountGrantsView(container: HTMLElement): void {
       state.stats.marketClaims++;
       addPackToQueue(state, slot.packKey, 1);
       state.selectedPackKey = slot.packKey;
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
       saveGameState(state);
       renderApp();
     });
@@ -1327,6 +1338,7 @@ function mountGrantsView(container: HTMLElement): void {
     }
     if (count > 0) {
       sfx.grillCrit();
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
       saveGameState(state);
       renderApp();
     }
@@ -1950,6 +1962,7 @@ function renderApp(): void {
     if (r) {
       sfx.grillCrit();
       state.selectedPackKey = r.packKey;
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
       checkTrophiesAndNotify();
       saveGameState(state);
       showToast(`+${isZh() ? r.kind.nameZh : r.kind.nameEn}`);
@@ -1967,6 +1980,7 @@ function renderApp(): void {
     }
     if (n > 0) {
       sfx.levelUp();
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
       checkTrophiesAndNotify();
       saveGameState(state);
       showToast(`⚡ ×${n}`);

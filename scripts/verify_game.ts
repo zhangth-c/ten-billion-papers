@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { TOTAL_MEME_DIALOGUE_LINES } from '../src/data/agentMemeDialogue.ts';
 import { DISCIPLINES } from '../src/data/disciplines.ts';
 import { AXIS_META, ERA_ID_BOUNDS, ERAS, TOTAL_PAPERS, VENUE_GRADES } from '../src/data/eras.ts';
 import { FAMOUS_BY_ID, FAMOUS_PAPERS } from '../src/data/famousPapers.ts';
@@ -14,7 +15,12 @@ import {
   rankAtPerm,
   weightedPick,
 } from '../src/engine/bigintRNG.ts';
-import { createDeskSession, evaluateDeskAction } from '../src/engine/deskInteraction.ts';
+import {
+  createDeskSession,
+  evaluateDeskAction,
+  resolvePackDialogueScope,
+  syncDeskSessionContext,
+} from '../src/engine/deskInteraction.ts';
 import { bitsToSeal, decodeDoiSeal, encodeDoiSeal, sealToBits } from '../src/engine/doiSealCodec.ts';
 import {
   drawFromPackKind,
@@ -345,6 +351,50 @@ const gRes = evaluateDeskAction(sess, {
   subagentsOn: true,
 });
 assert.equal(gRes.curedPathology, true);
+assert(
+  TOTAL_MEME_DIALOGUE_LINES >= 360,
+  `Expected >= 360 bilingual Dec. 2026 meme lines (720+ localized sentences), got ${TOTAL_MEME_DIALOGUE_LINES}`
+);
+const csOnlyDeskTerms =
+  /\b(?:Jacobian|TikZ|GPU|FP8|CUDA|PyTorch|ImageNet|assert\s+True|unit\s+tests?|ablation|BibTeX|epoch\s+\d+)\b|消融|单元测试|删测试|显存|反向传播|测试集/i;
+const nonCsTestGrants = [
+  PACK_KINDS.alexandriaScroll,
+  PACK_KINDS.royalSocietyWax,
+  PACK_KINDS.socialIdeologyPress,
+  PACK_KINDS.publicHealthCohort,
+  PACK_KINDS.patentBlueprint,
+  PACK_KINDS.greatTreatises,
+  PACK_KINDS.arxivSpark,
+];
+assert.equal(resolvePackDialogueScope(PACK_KINDS.alexandriaScroll).eraScope, 'premodern');
+assert.equal(resolvePackDialogueScope(PACK_KINDS.patentBlueprint).formatScope, 'patent');
+assert.equal(resolvePackDialogueScope(PACK_KINDS.greatTreatises).formatScope, 'book');
+for (const m of AGENT_MODELS) {
+  for (const pk of nonCsTestGrants) {
+    const ds = createDeskSession(m.id, pk);
+    syncDeskSessionContext(ds, m.id, pk);
+    for (let step = 0; step < 15; step++) {
+      const sk = step % 5 === 3 ? 'grill_me' : step % 5 === 4 ? 'compact' : 'desk_tap';
+      evaluateDeskAction(ds, {
+        actionSkill: sk,
+        modelId: m.id,
+        effort: 'ultrathink',
+        playerLv: 80,
+        agentsMdOn: false,
+        mcpOn: false,
+        subagentsOn: true,
+        packKind: pk,
+      });
+      const deskBlob = `${ds.speechEn} ${ds.speechZh} ${ds.terminalLog
+        .map(l => `${l.textEn} ${l.textZh}`)
+        .join(' ')}`;
+      assert(
+        !csOnlyDeskTerms.test(deskBlob),
+        `CS-only term leaked onto ${pk.id} with ${m.id}: ${deskBlob}`
+      );
+    }
+  }
+}
 for (const testId of [1, attentionDef.paperId, 10_000_000_000]) {
   const code = encodeDoiSeal(testId, 4);
   assert.equal(bitsToSeal(sealToBits(code)), code);
