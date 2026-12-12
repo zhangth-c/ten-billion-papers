@@ -1,0 +1,21 @@
+{
+  "name": "ten-billion-papers",
+  "version": "1.0.0",
+  "description": "10 Billion Papers — 2026 Pixel-art AI Research Agent Management & Human History Paper Gacha Game",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:stats": "node --experimental-strip-types scripts/verify_game.ts",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "npm run build && node scripts/bundle_singlefile.mjs --pages",
+    "build:single": "SINGLE_FILE=1 npm run build && node scripts/bundle_singlefile.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.8.3",
+    "vite": "6.4.3"
+  }
+}

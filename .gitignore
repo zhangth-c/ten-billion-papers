@@ -1,0 +1,14 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Python & asset generation caches
+scripts/__pycache__/
+scripts/*.pyc
+scripts/.asset_cache/
+
+# Environment & OS files
+.env
+.env.*
+.DS_Store
+*.log
