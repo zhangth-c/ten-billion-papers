@@ -654,7 +654,7 @@ assert(
 );
 
 const milestones = [2, 6, 10, 35, 60, 100, 200];
-const TRIALS = 6;
+const TRIALS = 18;
 const strataAvg: Record<number, number> = {};
 const papersAvg: Record<number, number> = {};
 const clicksAvg: Record<number, number> = {};

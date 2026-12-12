@@ -175,13 +175,22 @@ function buildScholarTimeSeries(state: GameState, cards: PaperCard[]): TimePoint
   });
 }
 
+function formatRateCompact(rate: number, lang: Lang): string {
+  const clean = Math.max(0, rate);
+  const unit = lang === 'zh' ? '刻' : 't';
+  if ((lang === 'zh' && clean >= 10_000) || (lang !== 'zh' && clean >= 1_000)) {
+    return `+${formatCitationsCompact(Math.round(clean), lang)}/${unit}`;
+  }
+  return `+${clean.toFixed(1)}/${unit}`;
+}
+
 function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: Lang): string {
-  const W = 640;
-  const H = 186;
-  const padL = 54;
-  const padR = 16;
-  const padT = 16;
-  const padB = 28;
+  const W = 320;
+  const H = 134;
+  const padL = 44;
+  const padR = 10;
+  const padT = 10;
+  const padB = 20;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -211,22 +220,21 @@ function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: L
     gridLines += `
       <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(
       1
-    )}" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="${frac === 0 ? 'none' : '3,3'}" />
-      <text x="${padL - 7}" y="${(y + 4).toFixed(
+    )}" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="${frac === 0 ? 'none' : '3,3'}" />
+      <text x="${padL - 5}" y="${(y + 3.5).toFixed(
       1
-    )}" text-anchor="end" font-size="10.5" font-family="var(--font-mono)" fill="currentColor" opacity="0.72">${escapeHtml(
+    )}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="currentColor" opacity="0.7">${escapeHtml(
       lbl
     )}</text>
     `;
   }
 
+  const endTick = series[series.length - 1]?.tick ?? 0;
   const midTick = Math.round(maxTick / 2);
   const xLabels = `
-    <text x="${padL}" y="${H - 7}" text-anchor="start" font-size="10.5" font-family="var(--font-mono)" fill="currentColor" opacity="0.72">T=0</text>
-    <text x="${xFor(midTick).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="currentColor" opacity="0.72">T=${midTick}</text>
-    <text x="${W - padR}" y="${H - 7}" text-anchor="end" font-size="10.5" font-family="var(--font-mono)" fill="currentColor" opacity="0.72">T=${
-    series[series.length - 1]?.tick ?? 0
-  }</text>
+    <text x="${padL}" y="${H - 5}" text-anchor="start" font-size="10" font-family="var(--font-mono)" fill="currentColor" opacity="0.68">0</text>
+    <text x="${xFor(midTick).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="currentColor" opacity="0.68">${midTick}</text>
+    <text x="${W - padR}" y="${H - 5}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="currentColor" opacity="0.68">T=${endTick}</text>
   `;
 
   const polyPts = series
@@ -239,7 +247,6 @@ function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: L
   const baseY = (padT + plotH).toFixed(1);
   const areaPts = `${firstX},${baseY} ${polyPts} ${lastX},${baseY}`;
 
-  // Invisible hover columns so moving pointer across the chart inspects exact historical point
   const colW = plotW / Math.max(1, series.length);
   const hoverRects = series
     .map((pt, idx) => {
@@ -247,14 +254,14 @@ function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: L
       const cy = yFor(valOf(pt));
       const rx = Math.max(padL, cx - colW * 0.5);
       return `
-        <g class="chart-hover-slice" data-pt-idx="${idx}">
+        <g class="chart-hover-slice" data-pt-idx="${idx}" data-pt-mode="${mode}">
           <line class="chart-guide-line" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(
         1
       )}" y2="${baseY}" stroke="${strokeColor}" stroke-width="1" stroke-dasharray="2,2" />
           <circle class="chart-guide-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(
         1
-      )}" r="4" fill="${strokeColor}" />
-          <rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(6, colW).toFixed(
+      )}" r="3.4" fill="${strokeColor}" />
+          <rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(5, colW).toFixed(
         1
       )}" height="${plotH}" fill="transparent" />
         </g>
@@ -263,12 +270,12 @@ function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: L
     .join('');
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="scholar-chart-svg" role="img" aria-label="Citation growth chart">
+    <svg viewBox="0 0 ${W} ${H}" class="scholar-chart-svg" data-svg-mode="${mode}" role="img" aria-label="${mode} chart">
       ${gridLines}
       ${xLabels}
-      <polygon points="${areaPts}" fill="${strokeColor}" fill-opacity="0.18" />
-      <polyline points="${polyPts}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
-      <circle cx="${lastX}" cy="${lastY}" r="3.6" fill="${strokeColor}" />
+      <polygon points="${areaPts}" fill="${strokeColor}" fill-opacity="0.17" />
+      <polyline points="${polyPts}" fill="none" stroke="${strokeColor}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" />
+      <circle cx="${lastX}" cy="${lastY}" r="3.1" fill="${strokeColor}" />
       ${hoverRects}
     </svg>
   `;
@@ -277,121 +284,104 @@ function buildChartSvg(series: TimePointSample[], mode: ChartMetricMode, lang: L
 export function mountScholarStatsInto(
   host: HTMLElement,
   state: GameState,
-  onInspectPaper?: (card: PaperCard) => void
+  _onInspectPaper?: (card: PaperCard) => void
 ): void {
   const zh = state.lang === 'zh';
   const cards = getAllCollectedPapers(state);
-  const liveCits = cards.map(c => ({
-    card: c,
-    cit: getPaperLiveCitations(c.key, state),
-  }));
+  const liveCits = cards.map(c => getPaperLiveCitations(c.key, state));
 
-  const hIdx = computeScholarHIndex(liveCits.map(x => x.cit));
-  const i10 = liveCits.filter(x => x.cit >= 10).length;
-  const i100 = liveCits.filter(x => x.cit >= 100).length;
-  const topEntry =
-    liveCits.length > 0
-      ? liveCits.reduce((best, cur) => (cur.cit > best.cit ? cur : best), liveCits[0])
-      : null;
-
+  const hIdx = computeScholarHIndex(liveCits);
+  const i10 = liveCits.filter(cit => cit >= 10).length;
   const series = buildScholarTimeSeries(state, cards);
-  const latestPt = series[series.length - 1];
 
-  const formatReadout = (pt: TimePointSample) =>
-    zh
-      ? `T = ${pt.tick} · 引用 ${formatCitationsCompact(pt.citations, 'zh')} · h = ${pt.hIndex} · +${pt.velocity}/刻`
-      : `T = ${pt.tick} · ${formatCitationsCompact(pt.citations, 'en')} cit. · h = ${pt.hIndex} · +${pt.velocity}/t`;
+  const chartSpecs: Array<{
+    mode: ChartMetricMode;
+    label: string;
+    dotColor: string;
+    fmtPoint: (pt: TimePointSample) => string;
+  }> = [
+    {
+      mode: 'citations',
+      label: zh ? '引用' : 'Citations',
+      dotColor: '#34d399',
+      fmtPoint: pt => `T=${pt.tick} · ${formatCitationsCompact(pt.citations, state.lang)}`,
+    },
+    {
+      mode: 'hIndex',
+      label: 'h-index',
+      dotColor: '#f59e0b',
+      fmtPoint: pt => `T=${pt.tick} · h=${pt.hIndex}`,
+    },
+    {
+      mode: 'velocity',
+      label: zh ? '增速' : 'Velocity',
+      dotColor: '#38bdf8',
+      fmtPoint: pt => `T=${pt.tick} · ${formatRateCompact(pt.velocity, state.lang)}`,
+    },
+  ];
 
   host.innerHTML = `
     <div class="px-box scholar-profile-card">
-      <div class="section-head" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="section-title">📈 ${zh ? '学术引证与 h 指数档案' : 'Scholar Citations & h-Index'}</span>
-          <span class="px-chip tabular-nums" data-role="chart-readout">${escapeHtml(
-            formatReadout(latestPt)
-          )}</span>
-        </div>
-        <div style="display:flex; gap:5px; flex-wrap:wrap;">
-          <button type="button" class="px-btn ${
-            activeChartMode === 'citations' ? 'brass' : ''
-          }" style="padding:3px 9px; font-size:11.5px;" data-chart-mode="citations">${
-    zh ? '累计引用' : 'Citations'
-  }</button>
-          <button type="button" class="px-btn ${
-            activeChartMode === 'hIndex' ? 'brass' : ''
-          }" style="padding:3px 9px; font-size:11.5px;" data-chart-mode="hIndex">h-index</button>
-          <button type="button" class="px-btn ${
-            activeChartMode === 'velocity' ? 'brass' : ''
-          }" style="padding:3px 9px; font-size:11.5px;" data-chart-mode="velocity">${
-    zh ? '引证增速' : 'Velocity'
-  }</button>
-        </div>
-      </div>
-
       <div class="scholar-kpi-grid">
         <div class="scholar-kpi-box">
-          <div class="scholar-kpi-label">${zh ? '总引用量' : 'TOTAL CITATIONS'}</div>
-          <div class="scholar-kpi-val tabular-nums" style="color:var(--ok);">📚 ${formatCitationsCompact(
+          <span class="scholar-kpi-label">${zh ? '总引用' : 'Citations'}</span>
+          <strong class="scholar-kpi-val tabular-nums" style="color:#34d399;">${formatCitationsCompact(
             state.totalCitations,
             state.lang
-          )}</div>
-          <div class="scholar-kpi-sub tabular-nums">+${state.totalImpactRate.toFixed(1)} / ${
-    zh ? '时间刻' : 'tick'
-  }</div>
+          )}</strong>
         </div>
 
         <div class="scholar-kpi-box">
-          <div class="scholar-kpi-label">h-INDEX</div>
-          <div class="scholar-kpi-val tabular-nums" style="color:var(--brass-hi);">${hIdx}</div>
-          <div class="scholar-kpi-sub">${
-            zh ? `${hIdx} 部作品被引 ≥ ${hIdx}` : `${hIdx} works with ≥ ${hIdx} cit.`
-          }</div>
+          <span class="scholar-kpi-label">h-index</span>
+          <strong class="scholar-kpi-val tabular-nums" style="color:var(--brass-hi);">${hIdx}</strong>
         </div>
 
         <div class="scholar-kpi-box">
-          <div class="scholar-kpi-label">i10-INDEX</div>
-          <div class="scholar-kpi-val tabular-nums">${i10}</div>
-          <div class="scholar-kpi-sub tabular-nums">i100 = ${i100}</div>
+          <span class="scholar-kpi-label">i10-index</span>
+          <strong class="scholar-kpi-val tabular-nums">${i10}</strong>
         </div>
 
         <div class="scholar-kpi-box">
-          <div class="scholar-kpi-label">${zh ? '馆藏与时间刻' : 'ARCHIVE & TIME'}</div>
-          <div class="scholar-kpi-val tabular-nums">${cards.length.toLocaleString()} ${
-    zh ? '部' : 'works'
-  }</div>
-          <div class="scholar-kpi-sub tabular-nums">T = ${state.globalTick.toLocaleString()}</div>
+          <span class="scholar-kpi-label">${zh ? '增速' : 'Velocity'}</span>
+          <strong class="scholar-kpi-val tabular-nums" style="color:#38bdf8;">${formatRateCompact(
+            state.totalImpactRate,
+            state.lang
+          )}</strong>
         </div>
       </div>
 
-      <div class="scholar-chart-frame">
-        ${buildChartSvg(series, activeChartMode, state.lang)}
+      <div class="scholar-mobile-tabs" role="tablist">
+        ${chartSpecs
+          .map(
+            sp => `
+          <button type="button" class="px-btn ${
+            activeChartMode === sp.mode ? 'brass' : ''
+          }" data-chart-mode="${sp.mode}">${escapeHtml(sp.label)}</button>
+        `
+          )
+          .join('')}
       </div>
 
-      ${
-        topEntry
-          ? `
-        <div class="scholar-top-paper-row">
-          <span style="font-size:11.5px; color:var(--ink-2); flex-shrink:0;">${
-            zh ? '最高单篇引用:' : 'Most Cited Work:'
-          }</span>
-          <button type="button" class="mini-paper-pill tier-border-${
-            topEntry.card.tier
-          }" data-inspect-top="1" style="max-width:100%;">
-            <span class="tier-badge tier-${topEntry.card.tier}">${topEntry.card.tierKey}·${
-              topEntry.card.score
-            }</span>
-            <span class="pill-title">${escapeHtml(
-              zh ? topEntry.card.titleZh : topEntry.card.titleEn
-            )}</span>
-            <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(
-              topEntry.cit,
-              state.lang
-            )}</span>
-          </button>
-        </div>
-      `
-          : ''
-      }
+      <div class="scholar-charts-grid">
+        ${chartSpecs
+          .map(
+            sp => `
+          <div class="scholar-chart-frame ${
+            activeChartMode === sp.mode ? 'is-active' : ''
+          }" data-chart-panel="${sp.mode}">
+            <div class="scholar-chart-head">
+              <span class="scholar-chart-title">
+                <span class="scholar-chart-dot" style="background:${sp.dotColor};"></span>
+                ${escapeHtml(sp.label)}
+              </span>
+              <span class="scholar-chart-hover tabular-nums" data-chart-hover="${sp.mode}"></span>
+            </div>
+            ${buildChartSvg(series, sp.mode, state.lang)}
+          </div>
+        `
+          )
+          .join('')}
+      </div>
     </div>
   `;
 
@@ -399,29 +389,33 @@ export function mountScholarStatsInto(
     btn.addEventListener('click', () => {
       sfx.nav();
       activeChartMode = btn.dataset.chartMode as ChartMetricMode;
-      mountScholarStatsInto(host, state, onInspectPaper);
+      host.querySelectorAll<HTMLButtonElement>('[data-chart-mode]').forEach(b => {
+        b.classList.toggle('brass', b.dataset.chartMode === activeChartMode);
+      });
+      host.querySelectorAll<HTMLElement>('[data-chart-panel]').forEach(panel => {
+        panel.classList.toggle('is-active', panel.dataset.chartPanel === activeChartMode);
+      });
     });
   });
 
-  const readoutEl = host.querySelector<HTMLElement>('[data-role="chart-readout"]');
+  const specByMode = new Map(chartSpecs.map(s => [s.mode, s]));
   host.querySelectorAll<SVGGElement>('[data-pt-idx]').forEach(slice => {
-    slice.addEventListener('mouseenter', () => {
+    const showPoint = () => {
+      const mode = slice.dataset.ptMode as ChartMetricMode;
       const pt = series[Number(slice.dataset.ptIdx)];
-      if (pt && readoutEl) readoutEl.textContent = formatReadout(pt);
-    });
-    slice.addEventListener('click', () => {
-      const pt = series[Number(slice.dataset.ptIdx)];
-      if (pt && readoutEl) readoutEl.textContent = formatReadout(pt);
-    });
-  });
-  host.querySelector('.scholar-chart-svg')?.addEventListener('mouseleave', () => {
-    if (readoutEl) readoutEl.textContent = formatReadout(latestPt);
+      const spec = specByMode.get(mode);
+      const readout = host.querySelector<HTMLElement>(`[data-chart-hover="${mode}"]`);
+      if (pt && spec && readout) readout.textContent = spec.fmtPoint(pt);
+    };
+    slice.addEventListener('mouseenter', showPoint);
+    slice.addEventListener('click', showPoint);
   });
 
-  if (topEntry && onInspectPaper) {
-    host.querySelector('[data-inspect-top]')?.addEventListener('click', () => {
-      sfx.nav();
-      onInspectPaper(topEntry.card);
+  host.querySelectorAll<SVGSVGElement>('[data-svg-mode]').forEach(svg => {
+    svg.addEventListener('mouseleave', () => {
+      const mode = svg.dataset.svgMode as ChartMetricMode;
+      const readout = host.querySelector<HTMLElement>(`[data-chart-hover="${mode}"]`);
+      if (readout) readout.textContent = '';
     });
-  }
+  });
 }

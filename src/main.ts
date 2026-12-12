@@ -138,7 +138,7 @@ let libTierFilter = 'all';
 let libSort: LibrarySortKey = 'acquired';
 let libSortAsc = false;
 let libPage = 0;
-let awardsFilter: 'all' | 'prize' | 'career' = 'all';
+let awardsFilter: 'all' | 'prize' | 'career' | 'unlocks' = 'all';
 
 const appRoot = document.getElementById('app')!;
 const toastStack = document.createElement('div');
@@ -1664,49 +1664,45 @@ function mountAwardsView(container: HTMLElement): void {
 
   let earnedMedals = 0;
   let totalMedals = 0;
-  let prizeTracksCount = 0;
-  let careerTracksCount = 0;
   for (const tr of TROPHY_TRACKS) {
     earnedMedals += state.claimedTrophies[tr.id] ?? 0;
     totalMedals += tr.tiers.length;
-    if (tr.category === 'prize') prizeTracksCount++;
-    else careerTracksCount++;
   }
 
-  const visibleTracks = TROPHY_TRACKS.filter(tr =>
-    awardsFilter === 'all' ? true : tr.category === awardsFilter
-  );
+  const visibleTracks =
+    awardsFilter === 'unlocks'
+      ? []
+      : TROPHY_TRACKS.filter(tr => (awardsFilter === 'all' ? true : tr.category === awardsFilter));
   const tierHexVar = ['var(--tier-0)', 'var(--tier-1)', 'var(--tier-2)', 'var(--tier-3)', 'var(--tier-4)'];
 
   const wrap = document.createElement('div');
   wrap.style.display = 'flex';
   wrap.style.flexDirection = 'column';
-  wrap.style.gap = '12px';
+  wrap.style.gap = '10px';
 
-  wrap.innerHTML = `
-    <div data-role="scholar-stats-host"></div>
-
-    <div class="px-box" style="padding:14px;">
-      <div class="section-head" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="section-title">🏆 ${zh ? '奖项与荣誉' : 'Prizes & Trophies'}</span>
-          <span class="px-chip tabular-nums" style="color:var(--brass-hi);">🏅 ${earnedMedals} / ${totalMedals}</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="px-btn ${awardsFilter === 'all' ? 'brass' : ''}" style="padding:4px 9px; font-size:12px;" data-awards-filter="all">${
-            zh ? '全部' : 'All'
-          } (${TROPHY_TRACKS.length})</button>
-          <button type="button" class="px-btn ${awardsFilter === 'prize' ? 'brass' : ''}" style="padding:4px 9px; font-size:12px;" data-awards-filter="prize">${
-            zh ? '世界大奖' : 'World Prizes'
-          } (${prizeTracksCount})</button>
-          <button type="button" class="px-btn ${awardsFilter === 'career' ? 'brass' : ''}" style="padding:4px 9px; font-size:12px;" data-awards-filter="career">${
-            zh ? '学术生涯' : 'Career & Lab'
-          } (${careerTracksCount})</button>
-        </div>
-      </div>
-
-      <div class="market-grid">
-        ${visibleTracks
+  const cardsHtml =
+    awardsFilter === 'unlocks'
+      ? UNLOCK_ROADMAP.map(u => {
+          const unlocked = state.scholarLv >= u.lv;
+          return `
+            <div class="px-box" style="padding:8px 10px; background:var(--bg-2); border-color:${
+              unlocked ? 'var(--ok)' : 'var(--line)'
+            }; opacity:${unlocked ? '1' : '0.62'};">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong style="font-size:13px; color:${unlocked ? 'var(--brass-hi)' : 'var(--ink-0)'}">${escapeHtml(
+                  zh ? u.labelZh : u.labelEn
+                )}</strong>
+                <span class="px-chip tabular-nums" style="font-size:11px; padding:1px 6px;">${
+                  unlocked ? '✓' : '🔒'
+                } Lv.${u.lv}</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--ink-2); margin-top:3px;">${escapeHtml(
+                zh ? u.detailZh : u.detailEn
+              )}</div>
+            </div>
+          `;
+        }).join('')
+      : visibleTracks
           .map(tr => {
             const curVal = tr.measure(ctx);
             const tierDone = state.claimedTrophies[tr.id] ?? 0;
@@ -1719,88 +1715,83 @@ function mountAwardsView(container: HTMLElement): void {
             const pct = isMastered
               ? 100
               : Math.min(100, Math.round((curVal / Math.max(1, nextTier.goal)) * 100));
-            const shownPips = tr.tiers.slice(0, Math.min(tr.tiers.length, tierDone + 1));
+
+            const dotsHtml = tr.tiers
+              .map((ti, idx) => {
+                const earned = idx < tierDone;
+                const cHex = tierHexVar[ti.grade];
+                const gName = zh ? CUP_GRADE_NAMES_ZH[ti.grade] : CUP_GRADE_NAMES_EN[ti.grade];
+                return `<span class="award-tier-dot" style="${
+                  earned ? `background:${cHex}; border-color:${cHex};` : ''
+                }" title="${escapeHtml(gName)} · ${ti.goal.toLocaleString()}"></span>`;
+              })
+              .join('');
 
             return `
-            <div class="px-box" style="padding:10px 12px; background:var(--bg-2); border-color:${
+            <div class="px-box" style="padding:9px 11px; background:var(--bg-2); border-color:${
               tierDone > 0 ? accent : 'var(--line)'
             };">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:4px;">
-                <div style="display:flex; align-items:center; gap:7px; min-width:0;">
-                  <span style="font-size:17px; line-height:1;">${tr.icon}</span>
-                  <strong style="font-size:13.5px;">${escapeHtml(zh ? tr.nameZh : tr.nameEn)}</strong>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                  <span style="font-size:15px; line-height:1;">${tr.icon}</span>
+                  <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(
+                    zh ? tr.nameZh : tr.nameEn
+                  )}</strong>
                 </div>
-                <span class="px-chip tabular-nums" style="flex-shrink:0; color:${
-                  tierDone > 0 ? accent : 'var(--ink-2)'
-                };">${tierDone}/${tr.tiers.length}</span>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                  <span class="award-tier-dots">${dotsHtml}</span>
+                  <span class="tabular-nums" style="font-family:var(--font-mono); font-size:11px; color:${
+                    isMastered ? accent : 'var(--ink-2)'
+                  };">${
+                    isMastered
+                      ? `★ ${formatCitationsCompact(curVal, state.lang)}`
+                      : `${formatCitationsCompact(curVal, state.lang)}/${formatCitationsCompact(
+                          nextTier.goal,
+                          state.lang
+                        )}`
+                  }</span>
+                </div>
               </div>
 
-              <div style="font-size:11.5px; color:var(--ink-2); margin-bottom:7px;">
+              <div style="font-size:11.5px; color:var(--ink-2); margin-bottom:6px;">
                 ${escapeHtml(zh ? tr.descZh : tr.descEn)}
               </div>
 
-              <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:7px;">
-                ${shownPips
-                  .map((ti, idx) => {
-                    const earned = idx < tierDone;
-                    const cHex = tierHexVar[ti.grade];
-                    const gName = zh ? CUP_GRADE_NAMES_ZH[ti.grade] : CUP_GRADE_NAMES_EN[ti.grade];
-                    return `<span class="px-chip tabular-nums" style="font-size:11px; padding:1px 6px; border-color:${
-                      earned ? cHex : 'var(--line)'
-                    }; color:${earned ? cHex : 'var(--ink-2)'};" title="${escapeHtml(gName)}">${
-                      earned ? '🏅' : '○'
-                    } ${ti.goal.toLocaleString()}</span>`;
-                  })
-                  .join('')}
-              </div>
-
-              <div class="meter-track">
+              <div class="meter-track" style="height:5px;">
                 <div class="meter-fill-draft" style="width:${pct}%; background:${accent};"></div>
-              </div>
-              <div style="display:flex; justify-content:space-between; font-size:11.5px; font-family:var(--font-mono); color:var(--ink-2); margin-top:4px;">
-                <span>${
-                  isMastered
-                    ? `★ ${zh ? CUP_GRADE_NAMES_ZH[activeGrade] : CUP_GRADE_NAMES_EN[activeGrade]}`
-                    : zh
-                    ? CUP_GRADE_NAMES_ZH[activeGrade]
-                    : CUP_GRADE_NAMES_EN[activeGrade]
-                }</span>
-                <span>${
-                  isMastered
-                    ? `${curVal.toLocaleString()} ★`
-                    : `${curVal.toLocaleString()} / ${nextTier.goal.toLocaleString()}`
-                }</span>
               </div>
             </div>
           `;
           })
-          .join('')}
-      </div>
-    </div>
+          .join('');
 
-    <div class="px-box" style="padding:14px;">
-      <div class="section-head" style="margin-bottom:10px;">
-        <span class="section-title">🔓 ${zh ? '等级解锁' : 'Unlocks'}</span>
+  wrap.innerHTML = `
+    <div data-role="scholar-stats-host"></div>
+
+    <div class="px-box" style="padding:12px;">
+      <div class="section-head" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="section-title">🏆 ${zh ? '荣誉' : 'Awards'}</span>
+          <span class="px-chip tabular-nums" style="color:var(--brass-hi);">${earnedMedals}/${totalMedals}</span>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="px-btn ${awardsFilter === 'all' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="all">${
+            zh ? '全部' : 'All'
+          }</button>
+          <button type="button" class="px-btn ${awardsFilter === 'prize' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="prize">${
+            zh ? '大奖' : 'Prizes'
+          }</button>
+          <button type="button" class="px-btn ${awardsFilter === 'career' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="career">${
+            zh ? '生涯' : 'Career'
+          }</button>
+          <button type="button" class="px-btn ${awardsFilter === 'unlocks' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="unlocks">${
+            zh ? '解锁' : 'Unlocks'
+          }</button>
+        </div>
       </div>
+
       <div class="market-grid">
-        ${UNLOCK_ROADMAP.map(u => {
-          const unlocked = state.scholarLv >= u.lv;
-          return `
-            <div class="px-box" style="padding:9px 11px; background:var(--bg-2); border-color:${
-              unlocked ? 'var(--ok)' : 'var(--line)'
-            }; opacity:${unlocked ? '1' : '0.62'};">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong style="color:${unlocked ? 'var(--brass-hi)' : 'var(--ink-0)'}">${escapeHtml(
-            zh ? u.labelZh : u.labelEn
-          )}</strong>
-                <span class="px-chip">${unlocked ? '✓' : '🔒'} Lv.${u.lv}</span>
-              </div>
-              <div style="font-size:11.5px; color:var(--ink-2); margin-top:3px;">${escapeHtml(
-                zh ? u.detailZh : u.detailEn
-              )}</div>
-            </div>
-          `;
-        }).join('')}
+        ${cardsHtml}
       </div>
     </div>
   `;
@@ -1809,16 +1800,12 @@ function mountAwardsView(container: HTMLElement): void {
   container.appendChild(wrap);
 
   const statsHost = wrap.querySelector<HTMLElement>('[data-role="scholar-stats-host"]')!;
-  mountScholarStatsInto(statsHost, state, card => {
-    inspectLibraryCard = card;
-    activeTab = 'library';
-    renderApp();
-  });
+  mountScholarStatsInto(statsHost, state);
 
   wrap.querySelectorAll<HTMLButtonElement>('[data-awards-filter]').forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.nav();
-      awardsFilter = btn.dataset.awardsFilter as 'all' | 'prize' | 'career';
+      awardsFilter = btn.dataset.awardsFilter as 'all' | 'prize' | 'career' | 'unlocks';
       renderApp();
     });
   });

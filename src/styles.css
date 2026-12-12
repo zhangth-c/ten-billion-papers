@@ -1468,7 +1468,7 @@ option {
 
 /* ================= SCHOLAR CITATION PROFILE & OVER-TIME CHART (AWARDS) ================= */
 .scholar-profile-card {
-  padding: 14px;
+  padding: 12px;
 }
 
 .scholar-kpi-grid {
@@ -1478,53 +1478,126 @@ option {
   margin-bottom: 10px;
 }
 
-@media (max-width: 720px) {
-  .scholar-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 .scholar-kpi-box {
   background: var(--bg-2);
   border: 1px solid var(--line-hi);
   border-radius: 4px;
-  padding: 8px 10px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .scholar-kpi-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--ink-2);
-  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .scholar-kpi-val {
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--ink-0);
-  margin: 3px 0 2px;
+  white-space: nowrap;
 }
 
-.scholar-kpi-sub {
-  font-size: 11px;
-  color: var(--ink-2);
+.scholar-mobile-tabs {
+  display: none;
+}
+
+.scholar-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .scholar-chart-frame {
   background: var(--bg-2);
   border: 1px solid var(--line-hi);
   border-radius: 4px;
-  padding: 8px 10px 4px;
+  padding: 6px 8px 3px;
   color: var(--ink-1);
+  min-width: 0;
+}
+
+.scholar-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+  min-height: 16px;
+}
+
+.scholar-chart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-1);
+}
+
+.scholar-chart-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.scholar-chart-hover {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .scholar-chart-svg {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 196px;
+}
+
+@media (max-width: 760px) {
+  .scholar-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .scholar-kpi-box {
+    padding: 6px 9px;
+  }
+
+  .scholar-kpi-val {
+    font-size: 15.5px;
+  }
+
+  .scholar-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .scholar-mobile-tabs .px-btn {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .scholar-charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .scholar-chart-frame:not(.is-active) {
+    display: none;
+  }
 }
 
 .chart-hover-slice .chart-guide-line,
@@ -1538,12 +1611,18 @@ option {
   opacity: 1;
 }
 
-.scholar-top-paper-row {
-  display: flex;
+.award-tier-dots {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 9px;
-  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.award-tier-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid var(--line-hi);
+  background: transparent;
 }
 
 .tree-disc-card.undiscovered {
