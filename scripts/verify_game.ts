@@ -16,7 +16,13 @@ import {
 } from '../src/engine/bigintRNG.ts';
 import { createDeskSession, evaluateDeskAction } from '../src/engine/deskInteraction.ts';
 import { bitsToSeal, decodeDoiSeal, encodeDoiSeal, sealToBits } from '../src/engine/doiSealCodec.ts';
-import { drawFromPackKind, getLevelWeights, PACK_KINDS, parsePackKey } from '../src/engine/packs.ts';
+import {
+  drawFromPackKind,
+  getLevelWeights,
+  PACK_KINDS,
+  parsePackKey,
+  resolvePackWeights,
+} from '../src/engine/packs.ts';
 import { generatePaperCard } from '../src/engine/paperGenerator.ts';
 import {
   citationsRequiredForLevel,
@@ -481,6 +487,9 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
         const card = drawFromPackKind(kind, sim.scholarLv, tempOwned, {
           modelId: sim.activeModel,
           effort: sim.activeEffort,
+          agentsMdOn: sim.agentsMdEnabled,
+          mcpOn: sim.mcpEnabled,
+          subagentsOn: sim.subagentsEnabled,
         });
         drawn.push(card);
         tempOwned.add(card.key);
@@ -522,10 +531,15 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
           const card = drawFromPackKind(kind, sim.scholarLv, tempOwned, {
             modelId: sim.activeModel,
             effort: sim.activeEffort,
-            deskPolishBonus: desk.polishBonus,
+            agentsMdOn: sim.agentsMdEnabled,
+            mcpOn: sim.mcpEnabled,
+            subagentsOn: sim.subagentsEnabled,
+            deskPolishBonus: desk.polishBonus + (sim.mcpEnabled ? 0.08 : 0),
+            pathology: desk.pathology,
           });
           drawn.push(card);
           tempOwned.add(card.key);
+          if (card.tier === 4) urCount++;
         }
         registerPublishedPapers(sim, drawn, kind, 1, TICKS_PER_PACK_OPEN);
       }
@@ -542,6 +556,40 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
   }
   return { cardsAtLv, clicksAtLv, ursAtLv };
 }
+
+// Direct 5-tier live probability feedback check (Level-up, Agent/Effort/Skills boost, Pathology penalty)
+const oddsLv1Base = resolvePackWeights(PACK_KINDS.arxivSpark, 1);
+const oddsLv20Base = resolvePackWeights(PACK_KINDS.arxivSpark, 20);
+const oddsLv20Boosted = resolvePackWeights(PACK_KINDS.arxivSpark, 20, {
+  modelId: 'claude-fable',
+  effort: 'ultrathink',
+  agentsMdOn: true,
+  mcpOn: true,
+  subagentsOn: true,
+  deskPolishBonus: 0.2,
+  pathology: 'none',
+});
+const oddsLv20Stalled = resolvePackWeights(PACK_KINDS.arxivSpark, 20, {
+  modelId: 'gpt-astra',
+  effort: 'medium',
+  pathology: 'reward_hacking',
+});
+assert(
+  Math.abs(oddsLv20Boosted.reduce((a, b) => a + b, 0) - 1) < 1e-9,
+  '5-tier probabilities must sum strictly to 1.0'
+);
+assert(
+  oddsLv20Base[2] > oddsLv1Base[2] && oddsLv20Base[4] > oddsLv1Base[4],
+  'Leveling up must visibly increase SR/SSR/UR probabilities'
+);
+assert(
+  oddsLv20Boosted[2] > oddsLv20Base[2] && oddsLv20Boosted[4] > oddsLv20Base[4],
+  'Upgrading Agent, Effort, Toggles & Polish must visibly increase higher-tier probabilities'
+);
+assert(
+  oddsLv20Stalled[2] < oddsLv20Base[2] && oddsLv20Stalled[4] < oddsLv20Base[4],
+  'Uncured Agent pathologies must visibly reduce higher-tier probabilities until cured'
+);
 
 // Direct Gold-Pack UR probability check (must honor ~4% Strata Gold UR rate without SSR->UR procedural inflation)
 let goldUrHits = 0;

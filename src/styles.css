@@ -1337,6 +1337,202 @@ option {
   margin-top: 10px;
 }
 
+/* ================= LIVE 5-TIER PROBABILITY STRIP (DESK) ================= */
+.odds-panel {
+  background: var(--bg-2);
+  border: 1px solid var(--line-hi);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.odds-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.odds-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+.odds-mod-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--line-hi);
+}
+
+.odds-mod-pill.up {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.odds-mod-pill.down {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.odds-mod-pill.neutral {
+  color: var(--ink-2);
+}
+
+.odds-spectrum-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+}
+
+.odds-seg {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.odds-cells-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.odds-tier-cell {
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 5px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.odds-tier-cell.is-zero {
+  opacity: 0.38;
+}
+
+.odds-pct {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-0);
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.odds-arrow {
+  font-size: 9.5px;
+  margin-left: 2px;
+}
+
+.odds-arrow.up {
+  color: var(--ok);
+}
+
+.odds-arrow.down {
+  color: var(--danger);
+}
+
+@media (max-width: 430px) {
+  .odds-pct {
+    font-size: 10px;
+  }
+}
+
+/* ================= SCHOLAR CITATION PROFILE & OVER-TIME CHART (AWARDS) ================= */
+.scholar-profile-card {
+  padding: 14px;
+}
+
+.scholar-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 720px) {
+  .scholar-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.scholar-kpi-box {
+  background: var(--bg-2);
+  border: 1px solid var(--line-hi);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.scholar-kpi-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+  letter-spacing: 0.04em;
+}
+
+.scholar-kpi-val {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink-0);
+  margin: 3px 0 2px;
+}
+
+.scholar-kpi-sub {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.scholar-chart-frame {
+  background: var(--bg-2);
+  border: 1px solid var(--line-hi);
+  border-radius: 4px;
+  padding: 8px 10px 4px;
+  color: var(--ink-1);
+}
+
+.scholar-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 196px;
+}
+
+.chart-hover-slice .chart-guide-line,
+.chart-hover-slice .chart-guide-dot {
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.chart-hover-slice:hover .chart-guide-line,
+.chart-hover-slice:hover .chart-guide-dot {
+  opacity: 1;
+}
+
+.scholar-top-paper-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+
 .tree-disc-card.undiscovered {
   opacity: 0.62;
 }

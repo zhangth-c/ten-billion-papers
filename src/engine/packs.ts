@@ -4,6 +4,7 @@ import { FAMOUS_BY_ID, FAMOUS_PAPERS } from '../data/famousPapers.ts';
 import { getAgentModel, getEffortDef } from '../data/models.ts';
 import type {
   AgentModelId,
+  AgentPathologyId,
   DisciplineCategory,
   EffortLevel,
   MediumStyle,
@@ -63,11 +64,79 @@ export function getLevelWeights(lv: number): [number, number, number, number, nu
   return normalizeShares(rawLevelWeights(lv));
 }
 
-export function resolvePackWeights(
+export interface RarityChoiceContext {
+  modelId?: AgentModelId;
+  effort?: EffortLevel;
+  agentsMdOn?: boolean;
+  mcpOn?: boolean;
+  subagentsOn?: boolean;
+  deskPolishBonus?: number;
+  pathology?: AgentPathologyId;
+  contextPressure01?: number;
+}
+
+const CHOICE_TIER_EXPONENTS: readonly [number, number, number, number, number] = [
+  -0.45,
+  0.28,
+  0.5,
+  0.62,
+  0.84,
+];
+
+export function computeChoiceQualityMultiplier(ctx?: RarityChoiceContext): number {
+  if (!ctx) return 1.0;
+  let lift = 0;
+
+  if (ctx.modelId) {
+    const model = getAgentModel(ctx.modelId);
+    lift += (model.gradePolishBonus - 0.03) * 0.65;
+  }
+  if (ctx.effort) {
+    if (ctx.effort === 'low') lift -= 0.055;
+    else if (ctx.effort === 'high') lift += 0.045;
+    else if (ctx.effort === 'ultrathink') lift += 0.105;
+  }
+  if (ctx.agentsMdOn) lift += 0.025;
+  if (ctx.mcpOn) lift += 0.04;
+  if (ctx.subagentsOn) lift += 0.045;
+  if (ctx.deskPolishBonus && ctx.deskPolishBonus > 0) {
+    lift += Math.min(0.14, ctx.deskPolishBonus * 0.35);
+  }
+  if (ctx.contextPressure01 !== undefined && ctx.contextPressure01 >= 0.8) {
+    lift -= 0.05;
+  }
+  if (ctx.pathology && ctx.pathology !== 'none') {
+    if (ctx.pathology === 'reward_hacking' || ctx.pathology === 'hallucinated_ref') {
+      lift -= 0.2;
+    } else if (ctx.pathology === 'sycophancy' || ctx.pathology === 'context_rot') {
+      lift -= 0.16;
+    } else {
+      lift -= 0.12;
+    }
+  }
+
+  return Math.max(0.72, Math.min(1.48, 1 + lift));
+}
+
+function applyChoiceTilt(
+  baseShares: readonly [number, number, number, number, number],
+  q: number
+): [number, number, number, number, number] {
+  if (Math.abs(q - 1) < 1e-6) return [...baseShares] as [number, number, number, number, number];
+  const tilted = baseShares.map((w, idx) =>
+    w <= 0 ? 0 : w * Math.pow(q, CHOICE_TIER_EXPONENTS[idx])
+  );
+  return normalizeShares(tilted);
+}
+
+export function resolveBasePackWeights(
   kind: PackKindDef,
   playerLevel: number
 ): [number, number, number, number, number] {
-  if (kind.weights) return normalizeShares(kind.weights);
+  if (kind.weights) {
+    const lvMastery = 1 + Math.min(0.08, Math.max(0, playerLevel - 1) * 0.0008);
+    return applyChoiceTilt(normalizeShares(kind.weights), lvMastery);
+  }
   const [wN, wR, wSR, wSSR, wUR] = getLevelWeights(playerLevel);
   const mode: PackWeightMode =
     kind.weightMode ??
@@ -85,6 +154,16 @@ export function resolvePackWeights(
     default:
       return [wN, wR, wSR, wSSR, wUR];
   }
+}
+
+export function resolvePackWeights(
+  kind: PackKindDef,
+  playerLevel: number,
+  ctx?: RarityChoiceContext
+): [number, number, number, number, number] {
+  const base = resolveBasePackWeights(kind, playerLevel);
+  const q = computeChoiceQualityMultiplier(ctx);
+  return applyChoiceTilt(base, q);
 }
 
 export const PACK_KINDS: Record<string, PackKindDef> = {
@@ -493,11 +572,8 @@ function rollVenueGrade(
   return Math.max(minG, Math.min(4, g));
 }
 
-export interface DrawContextOpts {
+export interface DrawContextOpts extends RarityChoiceContext {
   eponymName?: string;
-  modelId?: AgentModelId;
-  effort?: EffortLevel;
-  deskPolishBonus?: number;
 }
 
 // Draws a single PaperCard matching the pack's era, discipline & rarity filters with ZERO duplicates against ownedKeys!
@@ -509,7 +585,7 @@ export function drawFromPackKind(
 ): PaperCard {
   const modelId: AgentModelId = opts?.modelId ?? 'gpt-astra';
   const effort: EffortLevel = opts?.effort ?? 'medium';
-  const weights = resolvePackWeights(kind, playerLevel);
+  const weights = resolvePackWeights(kind, playerLevel, opts);
   const targetTier = rollRarityTier(weights);
 
   const ownedPaperIds = new Set<number>();

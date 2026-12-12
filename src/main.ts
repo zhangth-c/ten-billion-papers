@@ -20,7 +20,12 @@ import {
   type DeskSession,
 } from './engine/deskInteraction.ts';
 import { decodeDoiSeal, readDoiSealFromImage } from './engine/doiSealCodec.ts';
-import { drawFromPackKind, PACK_KINDS, parsePackKey } from './engine/packs.ts';
+import {
+  drawFromPackKind,
+  PACK_KINDS,
+  parsePackKey,
+  type RarityChoiceContext,
+} from './engine/packs.ts';
 import { generatePaperCard } from './engine/paperGenerator.ts';
 import {
   computeLevelFromCitations,
@@ -43,7 +48,6 @@ import {
   ensureValidSelectedPack,
   FREE_SPARK_COOLDOWN_MS,
   getAllCollectedPapers,
-  getLiveScholarHIndex,
   getOwnedSet,
   getPaperLiveCitations,
   hasMarketReadyClaim,
@@ -80,6 +84,7 @@ import {
 } from './ui/libraryViews.ts';
 import { mountPaperPlate, openSharePaperModal } from './ui/paperPlate.ts';
 import { playRarePublishSequence } from './ui/rarePublishOverlay.ts';
+import { mountScholarStatsInto, renderLiveTierOddsHtml } from './ui/scholarStatsPanel.ts';
 import { sfx } from './visuals/audioSynth.ts';
 import { paintPixelPackIcon } from './visuals/pixelPaperFigure.ts';
 
@@ -140,6 +145,19 @@ function showToast(msg: string): void {
   el.textContent = msg;
   toastStack.appendChild(el);
   window.setTimeout(() => el.remove(), 2800);
+}
+
+function buildCurrentChoiceContext(): RarityChoiceContext {
+  return {
+    modelId: state.activeModel,
+    effort: state.activeEffort,
+    agentsMdOn: state.agentsMdEnabled,
+    mcpOn: state.mcpEnabled,
+    subagentsOn: state.subagentsEnabled,
+    deskPolishBonus: deskSession.polishBonus + (state.mcpEnabled ? 0.08 : 0),
+    pathology: deskSession.pathology,
+    contextPressure01: deskSession.contextTokensK / Math.max(1, deskSession.maxContextK),
+  };
 }
 
 function escapeHtml(s: string): string {
@@ -280,10 +298,8 @@ async function executePublishPack(packKey: string, batchQty = 1, isRalphAll = fa
         const batchCards: PaperCard[] = [];
         for (let i = 0; i < take * count; i++) {
           const c = drawFromPackKind(kind, state.scholarLv, tempOwned, {
+            ...buildCurrentChoiceContext(),
             eponymName: kind.eponymous ? epoName : undefined,
-            modelId: state.activeModel,
-            effort: state.activeEffort,
-            deskPolishBonus: deskSession.polishBonus + (state.mcpEnabled ? 0.08 : 0),
           });
           batchCards.push(c);
           allCards.push(c);
@@ -364,10 +380,8 @@ async function executePublishPack(packKey: string, batchQty = 1, isRalphAll = fa
 
     for (let i = 0; i < qty * count; i++) {
       const c = drawFromPackKind(kind, state.scholarLv, tempOwned, {
+        ...buildCurrentChoiceContext(),
         eponymName: epoName,
-        modelId: state.activeModel,
-        effort: state.activeEffort,
-        deskPolishBonus: deskSession.polishBonus + (state.mcpEnabled ? 0.08 : 0),
       });
       drawn.push(c);
       tempOwned.add(c.key);
@@ -595,7 +609,6 @@ function renderHeaderHtml(): string {
   const zh = isZh();
   const lvInfo = computeLevelFromCitations(state.totalCitations);
   const nextUnlock = getNextRoadmapUnlock(state.scholarLv);
-  const hIdx = getLiveScholarHIndex(state);
   const nextTip = nextUnlock
     ? `Next Lv.${nextUnlock.lv}: ${zh ? nextUnlock.labelZh : nextUnlock.labelEn}`
     : '';
@@ -606,26 +619,14 @@ function renderHeaderHtml(): string {
         <img src="./favicon.svg" alt="10B" class="pixel-img" style="width:26px; height:26px;" />
         <div>
           <h1 class="brand-title">${zh ? '百亿论文馆' : '10 BILLION PAPERS'}</h1>
-          <div class="brand-sub">${state.collected.length.toLocaleString()} ${
-    zh ? '篇' : 'pubs'
-  } · h = ${hIdx} · T = ${state.globalTick}</div>
         </div>
       </div>
 
       <div class="header-status-strip" title="${escapeHtml(nextTip)}">
         <span class="lv-pill">LV.${state.scholarLv}</span>
-        <div class="lv-mini-bar" title="${formatCitationsCompact(
-          state.totalCitations,
-          state.lang
-        )} / ${formatCitationsCompact(lvInfo.nextCeil, state.lang)}">
+        <div class="lv-mini-bar" title="${Math.round(lvInfo.progress01 * 100)}%">
           <div class="lv-progress-fill" style="width:${Math.round(lvInfo.progress01 * 100)}%"></div>
         </div>
-        <span class="tabular-nums" style="font-weight:800; color:var(--ok);">
-          📚 ${formatCitationsCompact(state.totalCitations, state.lang)}
-        </span>
-        <span class="tabular-nums" style="font-size:12px; color:var(--brass-hi);">
-          +${state.totalImpactRate.toFixed(1)}/${zh ? '刻' : 't'}
-        </span>
       </div>
 
       <div class="header-controls">
@@ -939,6 +940,13 @@ function mountDeskView(container: HTMLElement): void {
           </div>
         </div>
       </div>
+
+      ${renderLiveTierOddsHtml({
+        kind: selKind,
+        scholarLv: state.scholarLv,
+        choiceCtx: buildCurrentChoiceContext(),
+        lang: state.lang,
+      })}
 
       <div class="skills-grid">
         ${AGENT_SKILLS.map(sk => {
@@ -1664,6 +1672,8 @@ function mountAwardsView(container: HTMLElement): void {
   wrap.style.gap = '12px';
 
   wrap.innerHTML = `
+    <div data-role="scholar-stats-host"></div>
+
     <div class="px-box" style="padding:14px;">
       <div class="section-head" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1785,6 +1795,13 @@ function mountAwardsView(container: HTMLElement): void {
 
   container.innerHTML = '';
   container.appendChild(wrap);
+
+  const statsHost = wrap.querySelector<HTMLElement>('[data-role="scholar-stats-host"]')!;
+  mountScholarStatsInto(statsHost, state, card => {
+    inspectLibraryCard = card;
+    activeTab = 'library';
+    renderApp();
+  });
 
   wrap.querySelectorAll<HTMLButtonElement>('[data-awards-filter]').forEach(btn => {
     btn.addEventListener('click', () => {
