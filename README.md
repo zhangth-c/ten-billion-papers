@@ -35,3 +35,8 @@ All asset, stylesheet, chunk, and image paths are relative (`./`), so the build 
    ```
 2. In your GitHub repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
 3. The included workflow ([`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)) automatically runs `npm ci`, `npm run test:stats`, and `npm run build:pages`, then publishes `./dist` (including `.nojekyll` and `404.html`) to GitHub Pages on every push to `main`.
+
+## Contact & License
+
+- **Feedback, Bugs & Suggestions:** Open an issue at [github.com/zhangth-c/ten-billion-papers/issues](https://github.com/zhangth-c/ten-billion-papers/issues).
+- **License:** Released under the [MIT License](./LICENSE).

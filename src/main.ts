@@ -1912,6 +1912,13 @@ function renderApp(): void {
       ${renderHeaderHtml()}
       ${renderTabsHtml()}
       <main data-role="tab-host"></main>
+      <footer class="app-footer">
+        <span>© 2026</span>
+        <span>·</span>
+        <a href="https://github.com/zhangth-c/ten-billion-papers" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span>·</span>
+        <a href="https://github.com/zhangth-c/ten-billion-papers/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
+      </footer>
     </div>
   `;
 

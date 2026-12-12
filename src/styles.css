@@ -1830,3 +1830,27 @@ option {
   font-weight: 700;
   box-shadow: var(--shadow-px);
 }
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 6px 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  opacity: 0.78;
+}
+
+.app-footer a {
+  color: var(--ink-1);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--line-hi);
+}
+
+.app-footer a:hover {
+  color: var(--brass-hi);
+  border-bottom-color: var(--brass-hi);
+}
