@@ -78,9 +78,9 @@ export function resolvePackWeights(
     case 'srPlus':
       return normalizeShares([0, 0, wSR, wSSR, wUR]);
     case 'blueThematic':
-      return normalizeShares([wN * 0.35, wR * 1.45, wSR * 1.95, wSSR * 1.55, wUR * 1.45]);
+      return normalizeShares([wN * 0.42, wR * 1.45, wSR * 1.85, wSSR * 1.35, wUR * 1.15]);
     case 'purpleOral':
-      return normalizeShares([wN * 0.1, wR * 1.6, wSR * 4.4, wSSR * 2.6, wUR * 2.2]);
+      return normalizeShares([wN * 0.15, wR * 1.65, wSR * 4.2, wSSR * 2.2, wUR * 1.35]);
     case 'normal':
     default:
       return [wN, wR, wSR, wSSR, wUR];
@@ -151,26 +151,26 @@ export const PACK_KINDS: Record<string, PackKindDef> = {
   canonVault: {
     id: 'canonVault',
     nameEn: 'Historic Canon Vault',
-    nameZh: '人类科学史传世名篇金库',
-    subtitleEn: 'Guaranteed real historic famous paper (SSR / UR!)',
-    subtitleZh: '100% 必出真实人类历史传奇名篇（SSR / UR）！',
+    nameZh: '人类学术史传世名篇金库',
+    subtitleEn: 'Guaranteed real historic famous work (96% SSR / 4% UR)',
+    subtitleZh: '100% 必出真实人类历史传世名篇（SSR / UR）！',
     shelf: 'gold',
     mediumStyle: 'nobelMonograph',
     famousOnly: true,
-    weights: [0, 0, 0, 72, 28],
+    weights: [0, 0, 0, 96, 4],
     defaultCards: 1,
     minGrade: 4,
   },
   famousReprint: {
     id: 'famousReprint',
-    nameEn: 'Great Books Reprint Folio',
-    nameZh: '科学史经典名篇复刻集',
-    subtitleEn: 'Guaranteed real famous paper from history (SR–UR)',
-    subtitleZh: '必出真实科学史经典名篇（Attention / 相对论 / 双螺旋等）',
+    nameEn: 'Great Works Reprint Folio',
+    nameZh: '人类学术史经典名篇复刻集',
+    subtitleEn: 'Guaranteed real famous work from history (SR–UR)',
+    subtitleZh: '100% 必出真实人类历史经典论文、专著或专利',
     shelf: 'purple',
     mediumStyle: 'royalFolio',
     famousOnly: true,
-    weights: [0, 0, 65, 29, 6],
+    weightMode: 'srPlus',
     defaultCards: 1,
     minGrade: 3,
   },

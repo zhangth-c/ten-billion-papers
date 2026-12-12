@@ -9,7 +9,7 @@ export const TICKS_PER_PACK_OPEN = 5;
 export function citationsRequiredForLevel(lv: number): number {
   if (lv <= 1) return 0;
   const d = lv - 1;
-  return Math.round(285 * Math.pow(d, 2.07));
+  return Math.round(280 * Math.pow(d, 2.025));
 }
 
 export function computeLevelFromCitations(totalCitations: number): {

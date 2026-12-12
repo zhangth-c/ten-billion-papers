@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DISCIPLINES } from '../src/data/disciplines.ts';
-import { AXIS_META, ERA_ID_BOUNDS, ERAS, TOTAL_PAPERS } from '../src/data/eras.ts';
+import { AXIS_META, ERA_ID_BOUNDS, ERAS, TOTAL_PAPERS, VENUE_GRADES } from '../src/data/eras.ts';
 import { FAMOUS_BY_ID, FAMOUS_PAPERS } from '../src/data/famousPapers.ts';
 import { AGENT_MODELS, AGENT_SKILLS, EFFORT_LEVELS, PATHOLOGY_META } from '../src/data/models.ts';
 import {
@@ -65,6 +65,22 @@ for (const tier of [1, 2, 3, 4] as const) {
   for (let k = 0; k < 20; k++) {
     assert.equal(giftTierOf(paperIdInGiftBlock(tier, (k + 0.37) / 20)), tier);
   }
+}
+for (const era of ERAS) {
+  assert(
+    !/Deep Learning|Transformer|Foundation Models|Statistical ML|Microchips|早期计算机|大模型|深度学习/i.test(
+      `${era.nameEn} ${era.nameZh}`
+    ),
+    `Era title must be multi-disciplinary rather than CS/AI-only: ${era.nameEn} / ${era.nameZh}`
+  );
+}
+for (const vg of VENUE_GRADES) {
+  assert(
+    !/arXiv|\bOral\b|Desk-Reject|Napkin|Nobel & Turing|顶会|秒拒/i.test(
+      `${vg.shortEn} ${vg.shortZh} ${vg.labelEn} ${vg.labelZh}`
+    ),
+    `Shelf grade label must be multi-field rather than CS conference jargon: ${vg.shortEn} · ${vg.labelEn}`
+  );
 }
 assert.equal(DISCIPLINES.length, 90, `Expected 90 disciplines, got ${DISCIPLINES.length}`);
 assert.equal(
@@ -415,12 +431,15 @@ function simulateStrataCardsToLevels(targets: number[]): Record<number, number> 
 function simulateTenBillionPapersToLevels(targets: number[]): {
   cardsAtLv: Record<number, number>;
   clicksAtLv: Record<number, number>;
+  ursAtLv: Record<number, number>;
 } {
   const sim = createInitialState();
   rebuildRuntimeSets(sim);
   let desk = createDeskSession(sim.activeModel);
   const cardsAtLv: Record<number, number> = {};
   const clicksAtLv: Record<number, number> = {};
+  const ursAtLv: Record<number, number> = {};
+  let urCount = 0;
 
   while (sim.scholarLv < Math.max(...targets) && sim.collected.length < 6000) {
     // Auto-equip highest unlocked Agent, Effort, and Toggles like an active player!
@@ -439,7 +458,7 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
     const availMilestone = Math.floor(sim.scholarLv / 10) * 10;
     if (availMilestone >= 10 && availMilestone > sim.canonClaimedMilestone) {
       sim.canonClaimedMilestone = availMilestone;
-      addPackToQueue(sim, 'canonVault:1', 1);
+      addPackToQueue(sim, availMilestone % 50 === 0 ? 'canonVault:1' : 'famousReprint:1', 1);
     }
 
     if (sim.stats.packsPublished > 0 && sim.stats.packsPublished % 14 === 0 && sim.scholarLv >= 2) {
@@ -465,6 +484,7 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
         });
         drawn.push(card);
         tempOwned.add(card.key);
+        if (card.tier === 4) urCount++;
       }
       registerPublishedPapers(sim, drawn, kind, qty, TICKS_PER_PACK_OPEN);
     } else {
@@ -516,21 +536,36 @@ function simulateTenBillionPapersToLevels(targets: number[]): {
       if (sim.scholarLv >= t && cardsAtLv[t] === undefined) {
         cardsAtLv[t] = sim.collected.length;
         clicksAtLv[t] = sim.stats.deskClicks;
+        ursAtLv[t] = urCount;
       }
     }
   }
-  return { cardsAtLv, clicksAtLv };
+  return { cardsAtLv, clicksAtLv, ursAtLv };
 }
+
+// Direct Gold-Pack UR probability check (must honor ~4% Strata Gold UR rate without SSR->UR procedural inflation)
+let goldUrHits = 0;
+for (let g = 0; g < 800; g++) {
+  const gc = drawFromPackKind(PACK_KINDS.stockholmGold, 25, new Set());
+  if (gc.tier === 4) goldUrHits++;
+}
+const goldUrRate = goldUrHits / 800;
+assert(
+  goldUrRate >= 0.015 && goldUrRate <= 0.075,
+  `Expected Gold grant UR rate near 4% (Strata parity), got ${(goldUrRate * 100).toFixed(2)}%`
+);
 
 const milestones = [2, 6, 10, 35, 60, 100, 200];
 const TRIALS = 6;
 const strataAvg: Record<number, number> = {};
 const papersAvg: Record<number, number> = {};
 const clicksAvg: Record<number, number> = {};
+const ursAvg: Record<number, number> = {};
 for (const m of milestones) {
   strataAvg[m] = 0;
   papersAvg[m] = 0;
   clicksAvg[m] = 0;
+  ursAvg[m] = 0;
 }
 
 for (let tr = 0; tr < TRIALS; tr++) {
@@ -540,17 +575,22 @@ for (let tr = 0; tr < TRIALS; tr++) {
     strataAvg[m] += (sRes[m] ?? 6000) / TRIALS;
     papersAvg[m] += (pRes.cardsAtLv[m] ?? 6000) / TRIALS;
     clicksAvg[m] += (pRes.clicksAtLv[m] ?? 0) / TRIALS;
+    ursAvg[m] += (pRes.ursAtLv[m] ?? 0) / TRIALS;
   }
 }
 
-console.log('[SMOKE TEST] Empirical Progression Comparison (Cards Needed to Reach Level):');
+console.log('[SMOKE TEST] Empirical Progression & UR Rarity Comparison:');
 for (const m of milestones) {
   console.log(
     `  Lv.${String(m).padEnd(3)} | Strata: ~${String(Math.round(strataAvg[m])).padStart(4)} specimens | 10B Papers: ~${String(
       Math.round(papersAvg[m])
-    ).padStart(4)} papers (~${Math.round(clicksAvg[m])} desk clicks)`
+    ).padStart(4)} works (~${Math.round(clicksAvg[m])} clicks, avg URs=${ursAvg[m].toFixed(2)})`
   );
 }
+assert(
+  ursAvg[35] <= 0.35 && ursAvg[100] <= 1.0 && ursAvg[200] <= 2.4,
+  `UR drop rate too high vs Strata: Lv.35=${ursAvg[35]}, Lv.100=${ursAvg[100]}, Lv.200=${ursAvg[200]}`
+);
 
 // Assert 10 Billion Papers is genuinely as hard as Strata (within tight difficulty band at Lv.10, Lv.100, Lv.200)!
 assert(

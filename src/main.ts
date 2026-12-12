@@ -76,6 +76,7 @@ import {
   renderGridCardsInto,
   sortLibraryPapers,
   type LibrarySortKey,
+  type ShelfDimension,
 } from './ui/libraryViews.ts';
 import { mountPaperPlate, openSharePaperModal } from './ui/paperPlate.ts';
 import { playRarePublishSequence } from './ui/rarePublishOverlay.ts';
@@ -119,7 +120,7 @@ let lastCelebratedLv = state.scholarLv;
 let isPublishing = false;
 
 let libraryView: LibraryViewMode = 'grid';
-let shelfDim: 'grade' | 'model' = 'grade';
+let shelfDim: ShelfDimension = 'grade';
 let gridSize: 'large' | 'medium' | 'small' = 'large';
 let libQuery = '';
 let libTierFilter = 'all';
@@ -1188,7 +1189,13 @@ function mountGrantsView(container: HTMLElement): void {
         <div style="display:flex; align-items:center; gap:10px;">
           <img src="./assets/emblem_nobel.png" alt="Canon" class="pixel-img" style="width:38px; height:38px;" />
           <span class="section-title" style="color:var(--brass-hi);">🏛 Lv.${availMilestone} ${
-            zh ? '历史名篇金库' : 'Historic Canon Vault'
+            availMilestone % 50 === 0
+              ? zh
+                ? '传世名篇金库'
+                : 'Historic Canon Vault'
+              : zh
+              ? '历史名篇复刻集'
+              : 'Great Works Reprint Folio'
           }</span>
         </div>
         <button type="button" class="px-btn brass" data-claim-canon="1">${
@@ -1274,9 +1281,10 @@ function mountGrantsView(container: HTMLElement): void {
 
   wrap.querySelector('[data-claim-canon]')?.addEventListener('click', () => {
     sfx.levelUp();
+    const milestonePack = availMilestone % 50 === 0 ? 'canonVault:1' : 'famousReprint:1';
     state.canonClaimedMilestone = availMilestone;
-    addPackToQueue(state, 'canonVault:1', 1);
-    state.selectedPackKey = 'canonVault:1';
+    addPackToQueue(state, milestonePack, 1);
+    state.selectedPackKey = milestonePack;
     saveGameState(state);
     renderApp();
   });
@@ -1418,7 +1426,10 @@ function mountLibraryView(container: HTMLElement): void {
             ? `<div style="display:flex; gap:6px;">
                 <button type="button" class="px-btn ${
                   shelfDim === 'grade' ? 'active-toggle' : ''
-                }" data-shelf-dim="grade">${zh ? '档次' : 'Venue'}</button>
+                }" data-shelf-dim="grade">${zh ? '品级' : 'Edition'}</button>
+                <button type="button" class="px-btn ${
+                  shelfDim === 'format' ? 'active-toggle' : ''
+                }" data-shelf-dim="format">${zh ? '体裁' : 'Format'}</button>
                 <button type="button" class="px-btn ${
                   shelfDim === 'model' ? 'active-toggle' : ''
                 }" data-shelf-dim="model">${zh ? '智能体' : 'Agents'}</button>
@@ -1540,11 +1551,17 @@ function mountLibraryView(container: HTMLElement): void {
       }
     );
   } else if (libraryView === 'tree') {
-    mountKnowledgeTreeView(bodyEl, sorted, state.lang, c => {
-      sfx.nav();
-      inspectLibraryCard = c;
-      renderApp();
-    });
+    mountKnowledgeTreeView(
+      bodyEl,
+      sorted,
+      state.lang,
+      k => getPaperLiveCitations(k, state),
+      c => {
+        sfx.nav();
+        inspectLibraryCard = c;
+        renderApp();
+      }
+    );
   } else {
     mountTimelineView(
       bodyEl,
@@ -1577,7 +1594,7 @@ function mountLibraryView(container: HTMLElement): void {
   shell.querySelectorAll<HTMLButtonElement>('[data-shelf-dim]').forEach(b => {
     b.addEventListener('click', () => {
       sfx.nav();
-      shelfDim = b.dataset.shelfDim as 'grade' | 'model';
+      shelfDim = b.dataset.shelfDim as ShelfDimension;
       renderApp();
     });
   });

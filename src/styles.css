@@ -1281,6 +1281,60 @@ option {
   border: 1px solid var(--line-hi);
   border-radius: 4px;
   padding: 10px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.tree-disc-card.expandable:hover {
+  border-color: var(--brass);
+}
+
+.tree-disc-card.expanded {
+  grid-column: 1 / -1;
+  border-color: var(--brass-hi);
+  background: var(--bg-1);
+}
+
+.tree-disc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.tree-disc-card.expandable .tree-disc-head,
+.tree-disc-card.expandable .tree-disc-title {
+  cursor: pointer;
+}
+
+.tree-disc-title {
+  font-weight: 700;
+  margin: 6px 0 6px;
+}
+
+.tree-count-toggle {
+  cursor: pointer;
+  color: var(--brass-hi);
+  border-color: var(--brass);
+  background: transparent;
+  font-size: 11.5px;
+  padding: 2px 7px;
+}
+
+.tree-count-toggle:hover {
+  background: var(--bg-3);
+}
+
+.tree-expand-btn {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.tree-disc-all-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .tree-disc-card.undiscovered {

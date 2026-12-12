@@ -3,6 +3,7 @@ import { ERAS, VENUE_GRADES } from '../data/eras.ts';
 import { AGENT_MODELS } from '../data/models.ts';
 import type { DisciplineCategory, Lang, PaperCard } from '../data/types.ts';
 import { formatCitationsCompact } from '../state/citations.ts';
+import { sfx } from '../visuals/audioSynth.ts';
 import { paintPixelPaper } from '../visuals/pixelPaperFigure.ts';
 
 export type LibrarySortKey =
@@ -70,10 +71,34 @@ export function sortLibraryPapers(
   return arr;
 }
 
+export type ShelfDimension = 'grade' | 'format' | 'model';
+
+function renderShelfPill(card: PaperCard, lang: Lang, getLiveCit: (key: string) => number, showYear = false): string {
+  const zh = lang === 'zh';
+  const kindIcon = card.workKind === 'book' ? '📖 ' : card.workKind === 'patent' ? '⚙ ' : '';
+  return `
+    <button type="button" class="mini-paper-pill tier-border-${card.tier}" data-inspect="${escapeHtml(card.key)}">
+      <span class="tier-badge tier-${card.tier}">${card.tierKey}</span>
+      ${
+        showYear
+          ? `<span style="font-family:var(--font-mono); font-size:11.5px; color:var(--brass);">${escapeHtml(
+              zh ? card.yearLabelZh : card.yearLabelEn
+            )}</span>`
+          : ''
+      }
+      <span style="font-family:var(--font-mono); font-size:11px; color:var(--ink-2);">${kindIcon}${escapeHtml(
+    card.disciplineCode
+  )}</span>
+      <span class="pill-title">${escapeHtml(zh ? card.titleZh : card.titleEn)}</span>
+      <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(getLiveCit(card.key), lang)}</span>
+    </button>
+  `;
+}
+
 export function mountShelvesView(
   container: HTMLElement,
   cards: PaperCard[],
-  shelfDim: 'grade' | 'model',
+  shelfDim: ShelfDimension,
   lang: Lang,
   getLiveCit: (key: string) => number,
   onInspect: (card: PaperCard) => void
@@ -83,10 +108,11 @@ export function mountShelvesView(
   wrap.className = 'library-special-wrap';
 
   if (shelfDim === 'grade') {
-    wrap.innerHTML = [...VENUE_GRADES]
+    const sections = [...VENUE_GRADES]
       .reverse()
       .map(vg => {
         const subset = cards.filter(c => c.grade === vg.grade);
+        if (subset.length === 0) return '';
         return `
           <section class="shelf-group px-box">
             <div class="shelf-head">
@@ -95,38 +121,96 @@ export function mountShelvesView(
           zh ? vg.labelZh : vg.labelEn
         )}
               </div>
-              <span class="px-chip">${subset.length} ${zh ? '篇' : 'papers'} (${vg.impactMult}× Impact)</span>
+              <span class="px-chip">${subset.length} ${zh ? '部' : 'works'}</span>
             </div>
             <div class="mini-paper-chips">
-              ${
-                subset.length === 0
-                  ? `<span class="muted-hint">${zh ? '暂无收录' : 'No papers in this shelf yet'}</span>`
-                  : subset
-                      .slice(0, 32)
-                      .map(
-                        c => `
-                    <button type="button" class="mini-paper-pill tier-border-${c.tier}" data-inspect="${escapeHtml(
-                          c.key
-                        )}">
-                      <span class="tier-badge tier-${c.tier}">${c.tierKey}</span>
-                      <span class="pill-title">${escapeHtml(zh ? c.titleZh : c.titleEn)}</span>
-                      <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(
-                        getLiveCit(c.key),
-                        lang
-                      )}</span>
-                    </button>
-                  `
-                      )
-                      .join('')
-              }
+              ${subset
+                .slice(0, 36)
+                .map(c => renderShelfPill(c, lang, getLiveCit))
+                .join('')}
             </div>
           </section>
         `;
       })
-      .join('');
+      .filter(Boolean);
+
+    wrap.innerHTML =
+      sections.length > 0
+        ? sections.join('')
+        : `<div class="px-box" style="padding:24px; text-align:center; color:var(--ink-2);">${
+            zh ? '暂无匹配馆藏' : 'No matching works in archive'
+          }</div>`;
+  } else if (shelfDim === 'format') {
+    const formats: readonly {
+      kind: 'paper' | 'book' | 'patent';
+      icon: string;
+      titleEn: string;
+      titleZh: string;
+      subEn: string;
+      subZh: string;
+    }[] = [
+      {
+        kind: 'paper',
+        icon: '📄',
+        titleEn: 'Articles, Treatises & Working Papers',
+        titleZh: '学术论文、专题考辨与工作手稿',
+        subEn: 'Empirical studies, theoretical proofs, clinical trials & field reports',
+        subZh: '实证研究、公理证明、临床试验与田野报告',
+      },
+      {
+        kind: 'book',
+        icon: '📖',
+        titleEn: 'Books, Monographs & Classical Codices',
+        titleZh: '专著、传世典籍与思想论著',
+        subEn: 'Foundational volumes, historical chronicles, legal & philosophical treatises',
+        subZh: '学科奠基巨著、史学编年、法政与哲学经典',
+      },
+      {
+        kind: 'patent',
+        icon: '⚙',
+        titleEn: 'Patents, Instruments & Invention Charters',
+        titleZh: '技术专利、器物蓝图与发明特许',
+        subEn: 'Mechanisms, circuits, therapeutics, materials & industrial apparatus',
+        subZh: '机械装置、电路架构、药物工艺与工程发明',
+      },
+    ];
+
+    const sections = formats
+      .map(fmt => {
+        const subset = cards.filter(c => c.workKind === fmt.kind);
+        if (subset.length === 0) return '';
+        return `
+          <section class="shelf-group px-box">
+            <div class="shelf-head">
+              <div>
+                <strong>${fmt.icon} ${escapeHtml(zh ? fmt.titleZh : fmt.titleEn)}</strong>
+                <span style="font-size:12px; color:var(--ink-2); margin-left:6px;">· ${escapeHtml(
+                  zh ? fmt.subZh : fmt.subEn
+                )}</span>
+              </div>
+              <span class="px-chip">${subset.length} ${zh ? '部' : 'works'}</span>
+            </div>
+            <div class="mini-paper-chips">
+              ${subset
+                .slice(0, 36)
+                .map(c => renderShelfPill(c, lang, getLiveCit))
+                .join('')}
+            </div>
+          </section>
+        `;
+      })
+      .filter(Boolean);
+
+    wrap.innerHTML =
+      sections.length > 0
+        ? sections.join('')
+        : `<div class="px-box" style="padding:24px; text-align:center; color:var(--ink-2);">${
+            zh ? '暂无匹配馆藏' : 'No matching works in archive'
+          }</div>`;
   } else {
-    wrap.innerHTML = AGENT_MODELS.map(m => {
+    const sections = AGENT_MODELS.map(m => {
       const subset = cards.filter(c => (c.authoredByModel ?? 'gpt-astra') === m.id);
+      if (subset.length === 0) return '';
       return `
         <section class="shelf-group px-box">
           <div class="shelf-head">
@@ -142,34 +226,24 @@ export function mountShelvesView(
       )}</strong>
               </div>
             </div>
-            <span class="px-chip">${subset.length}</span>
+            <span class="px-chip">${subset.length} ${zh ? '部' : 'works'}</span>
           </div>
           <div class="mini-paper-chips">
-            ${
-              subset.length === 0
-                ? `<span class="muted-hint">—</span>`
-                : subset
-                    .slice(0, 32)
-                    .map(
-                      c => `
-                  <button type="button" class="mini-paper-pill tier-border-${c.tier}" data-inspect="${escapeHtml(
-                        c.key
-                      )}">
-                    <span class="tier-badge tier-${c.tier}">${c.tierKey}</span>
-                    <span class="pill-title">${escapeHtml(zh ? c.titleZh : c.titleEn)}</span>
-                    <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(
-                      getLiveCit(c.key),
-                      lang
-                    )}</span>
-                  </button>
-                `
-                    )
-                    .join('')
-            }
+            ${subset
+              .slice(0, 36)
+              .map(c => renderShelfPill(c, lang, getLiveCit))
+              .join('')}
           </div>
         </section>
       `;
-    }).join('');
+    }).filter(Boolean);
+
+    wrap.innerHTML =
+      sections.length > 0
+        ? sections.join('')
+        : `<div class="px-box" style="padding:24px; text-align:center; color:var(--ink-2);">${
+            zh ? '暂无匹配馆藏' : 'No matching works in archive'
+          }</div>`;
   }
 
   container.innerHTML = '';
@@ -183,10 +257,35 @@ export function mountShelvesView(
   });
 }
 
+const expandedFieldIds = new Set<string>();
+const collapsedBranchIds = new Set<DisciplineCategory>();
+
+function renderFieldExpandedPill(
+  card: PaperCard,
+  lang: Lang,
+  getLiveCit: (key: string) => number
+): string {
+  const zh = lang === 'zh';
+  const kindIcon = card.workKind === 'book' ? '📖 ' : card.workKind === 'patent' ? '⚙ ' : '';
+  return `
+    <button type="button" class="mini-paper-pill tier-border-${card.tier}" data-inspect="${escapeHtml(
+    card.key
+  )}" style="width:100%;">
+      <span class="tier-badge tier-${card.tier}">${card.tierKey}·${card.score}</span>
+      <span style="font-family:var(--font-mono); font-size:11px; color:var(--brass);">${kindIcon}${escapeHtml(
+    zh ? card.yearLabelZh : card.yearLabelEn
+  )}</span>
+      <span class="pill-title">${escapeHtml(zh ? card.titleZh : card.titleEn)}</span>
+      <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(getLiveCit(card.key), lang)}</span>
+    </button>
+  `;
+}
+
 export function mountKnowledgeTreeView(
   container: HTMLElement,
   cards: PaperCard[],
   lang: Lang,
+  getLiveCit: (key: string) => number,
   onInspect: (card: PaperCard) => void
 ): void {
   const zh = lang === 'zh';
@@ -226,35 +325,72 @@ export function mountKnowledgeTreeView(
       if (discoveredDiscs.length === 0) return '';
 
       const catCount = discoveredDiscs.reduce((sum, e) => sum + e.sub.length, 0);
+      const isOpen = !collapsedBranchIds.has(cat);
       return `
-        <details class="tree-cat px-box" open>
+        <details class="tree-cat px-box" data-branch="${escapeHtml(cat)}" ${isOpen ? 'open' : ''}>
           <summary class="tree-cat-summary">
             <span>🌳 <strong>${escapeHtml(zh ? catZh[cat] : cat)}</strong></span>
-            <span class="px-chip">${catCount} ${zh ? '篇' : 'papers'}</span>
+            <span class="px-chip">${catCount} ${zh ? '部' : 'works'}</span>
           </summary>
           <div class="tree-disc-grid">
             ${discoveredDiscs
               .map(({ disc: d, sub }) => {
+                const hasMultiple = sub.length > 1;
+                const isExpanded = hasMultiple && expandedFieldIds.has(d.id);
                 const best = sub.reduce<PaperCard>(
                   (b, cur) => (cur.score > b.score ? cur : b),
                   sub[0]
                 );
-                return `
-                  <div class="tree-disc-card discovered">
-                    <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
-                      <span class="px-chip">${escapeHtml(d.code)}</span>
-                      <span class="tabular-nums" style="font-size:12px; color:var(--ink-2);">${
-                        sub.length
-                      } ${zh ? '篇' : 'pub'}</span>
+                const bestKindIcon =
+                  best.workKind === 'book' ? '📖 ' : best.workKind === 'patent' ? '⚙ ' : '';
+
+                if (isExpanded) {
+                  return `
+                    <div class="tree-disc-card discovered expandable expanded" data-toggle-disc="${escapeHtml(
+                      d.id
+                    )}">
+                      <div class="tree-disc-head">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
+                          <span class="px-chip">${escapeHtml(d.code)}</span>
+                          <strong style="font-size:13.5px;">${escapeHtml(
+                            zh ? d.nameZh : d.nameEn
+                          )}</strong>
+                        </div>
+                        <button type="button" class="px-btn active-toggle tree-expand-btn">
+                          ${sub.length} ${zh ? '部 · 收起 ▴' : 'works · Hide ▴'}
+                        </button>
+                      </div>
+                      <div class="tree-disc-all-list">
+                        ${sub.map(c => renderFieldExpandedPill(c, lang, getLiveCit)).join('')}
+                      </div>
                     </div>
-                    <div style="font-weight:700; margin:6px 0 4px;">${escapeHtml(
-                      zh ? d.nameZh : d.nameEn
-                    )}</div>
+                  `;
+                }
+
+                return `
+                  <div class="tree-disc-card discovered ${
+                    hasMultiple ? 'expandable' : ''
+                  }" ${hasMultiple ? `data-toggle-disc="${escapeHtml(d.id)}"` : ''}>
+                    <div class="tree-disc-head">
+                      <span class="px-chip">${escapeHtml(d.code)}</span>
+                      ${
+                        hasMultiple
+                          ? `<button type="button" class="px-chip tree-count-toggle tabular-nums">${
+                              sub.length
+                            } ${zh ? '部 ▾' : 'works ▾'}</button>`
+                          : `<span class="tabular-nums" style="font-size:12px; color:var(--ink-2);">1 ${
+                              zh ? '部' : 'work'
+                            }</span>`
+                      }
+                    </div>
+                    <div class="tree-disc-title">${escapeHtml(zh ? d.nameZh : d.nameEn)}</div>
                     <button type="button" class="mini-paper-pill tier-border-${best.tier}" data-inspect="${escapeHtml(
                   best.key
                 )}" style="width:100%;">
                       <span class="tier-badge tier-${best.tier}">${best.tierKey}·${best.score}</span>
-                      <span class="pill-title">${escapeHtml(zh ? best.titleZh : best.titleEn)}</span>
+                      <span class="pill-title">${bestKindIcon}${escapeHtml(
+                  zh ? best.titleZh : best.titleEn
+                )}</span>
                     </button>
                   </div>
                 `;
@@ -275,9 +411,34 @@ export function mountKnowledgeTreeView(
 
   container.innerHTML = '';
   container.appendChild(wrap);
+
+  wrap.querySelectorAll<HTMLDetailsElement>('details[data-branch]').forEach(det => {
+    det.addEventListener('toggle', () => {
+      const cat = det.dataset.branch as DisciplineCategory;
+      if (det.open) collapsedBranchIds.delete(cat);
+      else collapsedBranchIds.add(cat);
+    });
+  });
+
+  const toggleField = (discId: string) => {
+    sfx.nav();
+    if (expandedFieldIds.has(discId)) expandedFieldIds.delete(discId);
+    else expandedFieldIds.add(discId);
+    mountKnowledgeTreeView(container, cards, lang, getLiveCit, onInspect);
+  };
+
+  wrap.querySelectorAll<HTMLElement>('[data-toggle-disc]').forEach(el => {
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const discId = el.dataset.toggleDisc!;
+      toggleField(discId);
+    });
+  });
+
   const byKey = new Map(cards.map(c => [c.key, c]));
   wrap.querySelectorAll<HTMLButtonElement>('[data-inspect]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
       const c = byKey.get(btn.dataset.inspect!);
       if (c) onInspect(c);
     });
@@ -295,15 +456,18 @@ export function mountTimelineView(
   const wrap = document.createElement('div');
   wrap.className = 'timeline-strata-wrap';
 
-  wrap.innerHTML = [...ERAS]
+  const renderedEras = [...ERAS]
     .reverse()
     .map(era => {
       const sub = cards
         .filter(c => c.eraId === era.id)
         .sort((a, b) => b.year - a.year || b.score - a.score);
+      if (sub.length === 0) return '';
       const spanLbl =
         era.startYear < 0
-          ? `${Math.abs(era.startYear)} BCE – ${era.endYear} CE`
+          ? zh
+            ? `公元前 ${Math.abs(era.startYear)} – 公元 ${era.endYear}`
+            : `${Math.abs(era.startYear)} BCE – ${era.endYear} CE`
           : `${era.startYear} – ${era.endYear}`;
       return `
         <div class="timeline-era-row px-box" style="border-left: 6px solid ${escapeHtml(era.color)};">
@@ -311,43 +475,28 @@ export function mountTimelineView(
             <div>
               <strong>${escapeHtml(zh ? era.nameZh : era.nameEn)}</strong>
               <span style="font-size:12px; color:var(--ink-2); font-family:var(--font-mono); margin-left:8px;">(${escapeHtml(
-                spanLbl
-              )} · ${era.sharePct}% of 10B)</span>
+                zh ? `平行纪元 ${spanLbl}` : `Archival Horizon ${spanLbl}`
+              )})</span>
             </div>
-            <span class="px-chip">${sub.length} ${zh ? '篇' : 'papers'}</span>
+            <span class="px-chip">${sub.length} ${zh ? '部' : 'works'}</span>
           </div>
           <div class="mini-paper-chips">
-            ${
-              sub.length === 0
-                ? `<span class="muted-hint">${
-                    zh ? '该历史纪元尚无已发表文献' : 'No papers published in this historical era yet'
-                  }</span>`
-                : sub
-                    .slice(0, 28)
-                    .map(
-                      c => `
-                  <button type="button" class="mini-paper-pill tier-border-${c.tier}" data-inspect="${escapeHtml(
-                        c.key
-                      )}">
-                    <span class="tier-badge tier-${c.tier}">${c.tierKey}</span>
-                    <span style="font-family:var(--font-mono); font-size:11.5px; color:var(--brass);">${escapeHtml(
-                      zh ? c.yearLabelZh : c.yearLabelEn
-                    )}</span>
-                    <span class="pill-title">${escapeHtml(zh ? c.titleZh : c.titleEn)}</span>
-                    <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(
-                      getLiveCit(c.key),
-                      lang
-                    )}</span>
-                  </button>
-                `
-                    )
-                    .join('')
-            }
+            ${sub
+              .slice(0, 32)
+              .map(c => renderShelfPill(c, lang, getLiveCit, true))
+              .join('')}
           </div>
         </div>
       `;
     })
-    .join('');
+    .filter(Boolean);
+
+  wrap.innerHTML =
+    renderedEras.length > 0
+      ? renderedEras.join('')
+      : `<div class="px-box" style="padding:24px; text-align:center; color:var(--ink-2);">${
+          zh ? '暂无已勘明的平行历史纪元文献' : 'No archival epochs uncovered for current filter'
+        }</div>`;
 
   container.innerHTML = '';
   container.appendChild(wrap);

@@ -140,17 +140,17 @@ const HYPOTHETICAL_VENUES: Record<
   },
   'Math & Physics': {
     main: ['Annals of Synthetic Mathematics', 'Physical Continuum Letters'],
-    oral: ['Continuum Physics Cover Feature', 'Colloquium on Formal Proofs (Oral)'],
+    oral: ['Continuum Physics Cover Feature', 'Grand Colloquium on Formal Proofs'],
     canon: ['Principia Synthetica Monograph', 'Institute for Pure Continuum Folio'],
   },
   'Life & Medicine': {
-    main: ['Cell & Silico', 'J. Computational Biomedicine'],
+    main: ['Cell & Silico', 'J. Experimental & Clinical Synthesis'],
     oral: ['Nature Synthetica Bio Spotlight', 'Lancet Silico Plenary'],
     canon: ['Stockholm Silico Medicine Monograph', 'Atlas of Synthetic Life'],
   },
   'Earth & Chemistry': {
-    main: ['Acta Molecularis Synthetica', 'Planetary Simulation Letters'],
-    oral: ['Nature Synthetica Materials Cover', 'Symposium on Quantum Matter (Oral)'],
+    main: ['Acta Molecularis Synthetica', 'Planetary Systems Letters'],
+    oral: ['Nature Synthetica Materials Cover', 'Plenary on Planetary & Molecular Matter'],
     canon: ['Grand Compendium of Synthetic Matter', 'Royal Silico Chemical Folio'],
   },
   'Engineering, Architecture & Design': {
@@ -159,18 +159,18 @@ const HYPOTHETICAL_VENUES: Record<
     canon: ['Vitruvian-Silico Masterwork Charter', 'Grand Polytechnic Canon Treatise'],
   },
   'Economics, Finance & Management': {
-    main: ['Econometrica Synthetica', 'J. Algorithmic Finance & Strategy'],
-    oral: ['Bretton-Silico Macro Plenary', 'Symposium on Market Design (Oral)'],
+    main: ['Econometrica Synthetica', 'J. Political Economy, Finance & Strategy'],
+    oral: ['Bretton-Silico Macro Plenary', 'Symposium on Market & Institutional Design'],
     canon: ['Stockholm Economic Sciences Monograph', 'Grand Ledger of Political Economy'],
   },
   'Society, Law & Governance': {
     main: ['Synthetic Sociological & Legal Review', 'J. Comparative Civic Institutions'],
-    oral: ['Symposium on Algorithmic Society (Oral)', 'High Court Jurisprudence Feature'],
+    oral: ['Plenary on Civic Order & Governance', 'High Court Jurisprudence Feature'],
     canon: ['Universal Charter of Civic Thought', 'Grand Archive of Social Governance'],
   },
   'Humanities, History & Arts': {
-    main: ['Annales of Synthetic Historiography', 'J. Formal Epistemology, Poetics & Aesthetics'],
-    oral: ['Mind, Archive & Aesthetics Feature', 'Colloquium on World Canons (Oral)'],
+    main: ['Annales of Synthetic Historiography', 'J. Epistemology, Poetics & Aesthetics'],
+    oral: ['Mind, Archive & Aesthetics Feature', 'Grand Colloquium on World Canons'],
     canon: ['Grand Archive of Synthetic Humanities', 'Codex Universalis Monograph'],
   },
 };
@@ -206,18 +206,50 @@ function resolveHypotheticalVenue(
     return `World Invention Charter #WI-${seq}`;
   }
   if (workKind === 'book') {
-    if (grade <= 0) return 'Unfinished Manuscript Binder';
-    if (grade === 1) return `agentXiv Open Monograph [${disc.code}]`;
+    if (grade <= 0) return 'Unbound Manuscript Binder';
+    if (grade === 1) return `Open Library Pamphlet [${disc.code}]`;
     if (grade === 2) return 'Synthetica University Press';
     if (grade === 3) return 'Autonomous Academy Press (Hardcover)';
     return 'Grand Library Canon Treatise';
   }
   if (grade <= 0) {
-    return paperId % 2 === 0 ? 'Unsubmitted .tex Draft (Desk-Rejected)' : 'Sandbox Scratchpad [v0-rejected]';
+    if (
+      disc.category === 'Humanities, History & Arts' ||
+      disc.category === 'Society, Law & Governance' ||
+      disc.category === 'Economics, Finance & Management'
+    ) {
+      return paperId % 2 === 0 ? 'Unbound Working Folio' : 'Seminar Margin Notes';
+    }
+    if (
+      disc.category === 'Life & Medicine' ||
+      disc.category === 'Earth & Chemistry' ||
+      disc.category === 'Engineering, Architecture & Design'
+    ) {
+      return paperId % 2 === 0 ? 'Unpublished Lab Notebook' : 'Preliminary Field & Bench Notes';
+    }
+    return paperId % 2 === 0 ? 'Unrefereed Working Draft' : 'Sandbox Proof Scratchpad';
   }
   if (grade === 1) {
     const mm = String((paperId % 12) + 1).padStart(2, '0');
     const s5 = String((paperId % 89999) + 10000);
+    if (disc.category === 'Humanities, History & Arts') {
+      return `Babel Working Folio #26${mm}-${s5} [${disc.code}]`;
+    }
+    if (
+      disc.category === 'Society, Law & Governance' ||
+      disc.category === 'Economics, Finance & Management'
+    ) {
+      return `Civic & Policy Working Paper #26${mm}-${s5} [${disc.code}]`;
+    }
+    if (disc.category === 'Life & Medicine') {
+      return `bioSilico Working Paper #26${mm}.${s5} [${disc.code}]`;
+    }
+    if (
+      disc.category === 'Engineering, Architecture & Design' ||
+      disc.category === 'Earth & Chemistry'
+    ) {
+      return `TechArchive Working Report #26${mm}.${s5} [${disc.code}]`;
+    }
     return `agentXiv:26${mm}.${s5} [${disc.code}]`;
   }
   const bucket = HYPOTHETICAL_VENUES[disc.category];
@@ -606,18 +638,24 @@ export function generatePaperCard(
   const figure = pick(disc.figures, rng);
 
   const blockTier = giftTierOf(cleanId);
+  const rawAxisRanks: number[] = [];
 
   const axes: AxisStat[] = AXIS_META.map((am, idx) => {
     const naturalRk = rankAtPerm(AXIS_PERMS[idx], cleanId);
+    rawAxisRanks.push(naturalRk);
     const baseUnboostedScore = scoreForRank(naturalRk);
     let boostedTierScore = baseUnboostedScore;
     if (blockTier >= 1) {
       const targetCeil = RARITY_META[blockTier].threshold;
+      const targetFloor = blockTier < 4 ? RARITY_META[blockTier + 1].threshold + 1 : 1;
       const uAxis = randomFor(cleanId, 0x91a0 + idx * 71)();
-      const boostedRk = Math.max(1, Math.round(targetCeil * (0.04 + 0.92 * Math.pow(uAxis, 1.35))));
+      const boostedRk = Math.max(
+        targetFloor,
+        Math.round(targetFloor + (targetCeil - targetFloor) * Math.pow(uAxis, 1.15))
+      );
       boostedTierScore = scoreForRank(boostedRk);
     }
-    const sc = calibrateProceduralAxisValue({
+    let sc = calibrateProceduralAxisValue({
       axisIdx: idx,
       baseUnboostedScore,
       boostedTierScore,
@@ -627,6 +665,11 @@ export function generatePaperCard(
       disc,
       workKind: procKind,
     });
+    if (blockTier >= 1 && blockTier < 4) {
+      // Prevent bias + venue grade polish from inflating non-UR gift-block draws into UR-tier axis scores
+      const tierScoreCap = [99, 124, 143, 161, 179][blockTier];
+      sc = Math.min(sc, tierScoreCap);
+    }
     const adjRank = rankForScore(sc);
     return {
       key: am.key,
@@ -668,8 +711,11 @@ export function generatePaperCard(
   const cardX = Math.exp(
     topProcRanks.reduce((s, rk) => s + Math.log(Math.max(1, rk)), 0) / topProcRanks.length
   );
-  const naturalTier = blockTier === 0 ? tierForRank(Math.round( Math.exp(axes.reduce((s, a) => s + Math.log(Math.max(1, a.rank)), 0) / axes.length) )) : tierForRank(Math.round(cardX));
-  const finalTier = Math.max(blockTier, naturalTier) as RarityTier;
+  const rawGeoRank = Math.round(
+    Math.exp(rawAxisRanks.reduce((s, rk) => s + Math.log(Math.max(1, rk)), 0) / rawAxisRanks.length)
+  );
+  // Gift-block draws (`blockTier >= 1`) strictly honor the rolled rarity tier without accidental SSR->UR promotion
+  const finalTier: RarityTier = blockTier >= 1 ? blockTier : tierForRank(rawGeoRank);
 
   const sigMean = computeSignatureWeightedScore(axes);
   const tierFloor = [8, 100, 120, 140, 160][finalTier];
