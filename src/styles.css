@@ -1447,6 +1447,19 @@ option {
   color: var(--danger);
 }
 
+.levelup-freq-cell {
+  padding: 6px 3px;
+}
+
+.levelup-prev-pct {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  text-decoration: line-through;
+  opacity: 0.82;
+  line-height: 1.1;
+}
+
 @media (max-width: 430px) {
   .odds-pct {
     font-size: 10px;

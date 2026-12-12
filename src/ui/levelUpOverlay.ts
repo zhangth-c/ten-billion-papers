@@ -1,7 +1,10 @@
+import { RARITY_META } from '../data/eras.ts';
 import type { AgentModelId, Lang } from '../data/types.ts';
+import { getLevelWeights } from '../engine/packs.ts';
 import { getUnlocksBetweenLevels } from '../state/citations.ts';
 import type { CrackedClusterReward } from '../state/store.ts';
 import { sfx } from '../visuals/audioSynth.ts';
+import { formatTierProbPct } from './scholarStatsPanel.ts';
 
 export interface LevelUpModalOpts {
   fromLv: number;
@@ -27,16 +30,57 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
   sfx.levelUp();
 
   const unlocks = getUnlocksBetweenLevels(fromLv, toLv);
+  const prevShares = getLevelWeights(fromLv);
+  const nextShares = getLevelWeights(toLv);
+  const visualWeights = nextShares.map(p => (p <= 0 ? 0 : Math.max(0.022, Math.pow(p, 0.52))));
+  const vSum = visualWeights.reduce((a, b) => a + b, 0) || 1;
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
 
   const renderModalInner = (lastRewards: CrackedClusterReward[] = []) => {
     const clusters = opts.getClustersAvailable();
+    const segsHtml = RARITY_META.map((rm, idx) => {
+      const p = nextShares[idx];
+      if (p <= 0) return '';
+      const wPct = ((visualWeights[idx] / vSum) * 100).toFixed(2);
+      return `<div class="odds-seg tier-bg-solid-${rm.tier}" style="width:${wPct}%"></div>`;
+    }).join('');
+
+    const freqCellsHtml = RARITY_META.map((rm, idx) => {
+      const pPrev = prevShares[idx];
+      const pNext = nextShares[idx];
+      const diff = pNext - pPrev;
+      const isUp = diff > 1e-8;
+      const isDown = diff < -1e-8;
+      const arrow = isUp
+        ? `<span class="odds-arrow up">▲</span>`
+        : isDown
+        ? `<span class="odds-arrow down" style="color:var(--ink-2);">▼</span>`
+        : '';
+
+      return `
+        <div class="odds-tier-cell levelup-freq-cell">
+          <span class="tier-badge tier-${rm.tier}">${rm.key}</span>
+          <span class="odds-pct tabular-nums">${formatTierProbPct(pNext)}${arrow}</span>
+          <span class="levelup-prev-pct tabular-nums">${formatTierProbPct(pPrev)}</span>
+        </div>
+      `;
+    }).join('');
+
     backdrop.innerHTML = `
       <div class="modal-dialog levelup-dialog px-box">
         <div class="section-head" style="margin-bottom:10px;">
           <span class="section-title">🎓 Lv.${fromLv} → Lv.${toLv}</span>
           <button type="button" class="px-btn" data-close="1">✕</button>
+        </div>
+
+        <div class="odds-panel" style="margin-bottom:12px;">
+          <div class="odds-head">
+            <span class="odds-title">${zh ? '基础五阶产出率提升' : 'TIER FREQUENCY'} · <span class="brass-text">LV.${fromLv} → LV.${toLv}</span></span>
+            <span class="odds-mod-pill up tabular-nums">▲ R / SR / SSR / UR</span>
+          </div>
+          <div class="odds-spectrum-bar">${segsHtml}</div>
+          <div class="odds-cells-grid">${freqCellsHtml}</div>
         </div>
 
         ${
