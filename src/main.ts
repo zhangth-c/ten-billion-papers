@@ -1042,8 +1042,8 @@ function mountDeskView(container: HTMLElement): void {
     </section>
 
     <aside class="side-panel px-box">
-      <div>
-        <div class="section-head" style="margin-bottom:8px;">
+      <div class="side-agents-block">
+        <div class="section-head side-section-head">
           <span class="section-title">${zh ? '智能体' : 'Agents'}</span>
           <span class="px-chip">${
             AGENT_MODELS.filter(m => isModelUnlocked(state, m.id)).length
@@ -1062,14 +1062,14 @@ function mountDeskView(container: HTMLElement): void {
               >
                 <img src="./assets/${m.id}_portrait.png" alt="${escapeHtml(
               m.nameEn
-            )}" class="pixel-img mini-portrait" />
-                <div style="min-width:0;">
-                  <div style="font-weight:800; font-size:13px; color:${
+            )}" class="pixel-img mini-portrait model-card-avatar" />
+                <div class="model-card-info">
+                  <div class="model-card-name" style="color:${
                     unlocked ? `var(--agent-${m.id})` : 'var(--ink-2)'
                   };">
                     ${escapeHtml(zh ? m.nameZh : m.nameEn)}
                   </div>
-                  <div style="font-size:11px; color:var(--ink-2); font-family:var(--font-mono);">
+                  <div class="model-card-sub">
                     ${unlocked ? `${m.speedMult}×` : `🔒 Lv.${m.unlockLv}`}
                   </div>
                 </div>
@@ -1079,9 +1079,11 @@ function mountDeskView(container: HTMLElement): void {
         </div>
       </div>
 
-      <div>
-        <div class="section-head" style="margin-bottom:7px;">
-          <span class="section-title">${zh ? '推理档位' : 'Effort'}</span>
+      <div class="side-effort-block">
+        <div class="section-head side-section-head side-effort-head">
+          <span class="section-title"><span class="tab-lbl-full">${
+            zh ? '推理档位' : 'Effort'
+          }</span><span class="tab-lbl-short">${zh ? '档位' : 'Effort'}</span></span>
         </div>
         <div class="effort-bar">
           ${EFFORT_LEVELS.map(ef => {
@@ -1102,10 +1104,10 @@ function mountDeskView(container: HTMLElement): void {
         </div>
       </div>
 
-      <div>
-        <div class="section-head" style="margin-bottom:8px;">
+      <div class="side-queue-block">
+        <div class="section-head side-section-head">
           <span class="section-title">${zh ? '课题队列' : 'Queue'} (${queuedTotal})</span>
-          <button type="button" class="px-btn" style="padding:3px 8px; font-size:11.5px;" data-goto-grants="1">
+          <button type="button" class="px-btn side-grants-btn" data-goto-grants="1">
             + ${zh ? '课题' : 'Grants'}
           </button>
         </div>
@@ -1119,15 +1121,14 @@ function mountDeskView(container: HTMLElement): void {
                 <button type="button" class="pack-tray-item ${sel ? 'selected' : ''}" data-select-pack="${escapeHtml(
                 pk
               )}" title="${escapeHtml(zh ? kind.subtitleZh : kind.subtitleEn)}">
-                  <canvas class="pixel-canvas" data-pack-icon="${escapeHtml(
+                  <canvas class="pixel-canvas pack-tray-icon" data-pack-icon="${escapeHtml(
                     kind.id
-                  )}" style="width:32px; height:38px; flex-shrink:0;"></canvas>
-                  <div style="flex:1; min-width:0; font-weight:700; font-size:13px; color:var(--ink-0); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  )}"></canvas>
+                  <div class="pack-tray-name">
                     ${escapeHtml(zh ? kind.nameZh : kind.nameEn)}
                   </div>
-                  <div style="text-align:right; font-family:var(--font-mono);">
-                    <span style="font-weight:800; color:var(--brass-hi);">×${qty}</span>
-                    <span style="font-size:11px; color:var(--ink-2);"> · ${count}p</span>
+                  <div class="pack-tray-qty">
+                    <span class="pack-tray-mult">×${qty}</span><span class="pack-tray-pages"> · ${count}p</span>
                   </div>
                 </button>
               `;
