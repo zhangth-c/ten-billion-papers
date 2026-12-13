@@ -18,6 +18,9 @@ export interface PaperPlateOptions {
   secondaryAction?: { label: string; hotkeyHint?: string; onClick: () => void };
 }
 
+type MobileLoreTab = 'abstract' | 'review' | 'annotation';
+let activeMobileLoreTab: MobileLoreTab = 'abstract';
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -139,44 +142,44 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
         <button type="button" class="px-btn" data-role="fav-btn">${
           opts.isFavorite ? '★' : '☆'
         }</button>
-        <button type="button" class="px-btn brass" data-role="share-btn">📜 ${
-          zh ? '分享 PNG' : 'Share PNG'
-        }</button>
+        <button type="button" class="px-btn brass" data-role="share-btn">📜 <span class="mobile-hide">${
+          zh ? '分享 ' : 'Share '
+        }</span>PNG</button>
       </div>
     </div>
 
     <div class="plate-badges-row">
       <span class="tier-badge tier-${card.tier}">${escapeHtml(card.tierKey)} · ${card.score}</span>
-      <span class="px-chip">${escapeHtml(card.disciplineCode)} · ${escapeHtml(
+      <span class="px-chip">${escapeHtml(card.disciplineCode)}<span class="mobile-hide"> · ${escapeHtml(
     zh ? card.disciplineNameZh : card.disciplineNameEn
-  )}</span>
+  )}</span></span>
       <span class="px-chip">#${card.paperId.toLocaleString()}</span>
       ${card.workKind === 'book' ? `<span class="px-chip">📖 ${zh ? '典籍' : 'BOOK'}</span>` : ''}
       ${card.workKind === 'patent' ? `<span class="px-chip">⚙ ${zh ? '专利' : 'PATENT'}</span>` : ''}
-      ${card.isFamous ? `<span class="famous-ribbon">🏛 ${zh ? '历史名篇' : 'CANON'}</span>` : ''}
-      ${card.isEponymous ? `<span class="famous-ribbon">✒ ${zh ? '一作冠名' : '1ST AUTHOR'}</span>` : ''}
+      ${card.isFamous ? `<span class="famous-ribbon">🏛 ${zh ? '名篇' : 'CANON'}</span>` : ''}
+      ${card.isEponymous ? `<span class="famous-ribbon">✒ ${zh ? '冠名' : '1ST'}</span>` : ''}
       ${opts.isNew ? `<span class="new-pill">NEW</span>` : ''}
     </div>
 
     <h2 class="plate-title">${escapeHtml(zh ? card.titleZh : card.titleEn)}</h2>
 
-    <div class="plate-authors-bar" style="flex-direction:row; align-items:center; gap:10px;">
+    <div class="plate-authors-bar">
       ${
         modelDef
           ? `<img src="./assets/${escapeHtml(modelDef.id)}_portrait.png" alt="${escapeHtml(
               modelDef.nameEn
-            )}" class="pixel-img mini-portrait" />`
+            )}" class="pixel-img mini-portrait plate-author-avatar" />`
           : ''
       }
-      <div style="min-width:0;">
-        <div><strong>${zh ? '作者' : 'Author'}:</strong> <span style="color:${
+      <div class="plate-author-meta">
+        <div class="plate-author-line"><strong class="mobile-hide">${zh ? '作者: ' : 'Author: '}</strong><span style="color:${
     modelDef ? `var(--agent-${escapeHtml(modelDef.id)})` : 'var(--ink-0)'
   }; font-weight:700;">${escapeHtml(card.authors)}</span>${
-    effDef ? ` <span class="px-chip" style="margin-left:4px;">${escapeHtml(zh ? effDef.labelZh : effDef.labelEn)}</span>` : ''
+    effDef ? ` <span class="px-chip plate-effort-chip">${escapeHtml(zh ? effDef.labelZh : effDef.labelEn)}</span>` : ''
   }</div>
-        <div style="color:var(--ink-2); font-size:12.5px;"><strong>${
-          zh ? '发表' : 'Venue'
-        }:</strong> ${escapeHtml(card.venue)} · <span class="brass-text">${escapeHtml(
+        <div class="plate-venue-line"><span class="plate-venue-name"><strong class="mobile-hide">${
+          zh ? '发表: ' : 'Venue: '
+        }</strong>${escapeHtml(card.venue)}</span><span class="brass-text plate-grade-tag">· ${escapeHtml(
     zh ? card.gradeLabelZh : card.gradeLabelEn
   )}</span></div>
       </div>
@@ -193,7 +196,7 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
             <div class="cit-kicker">${zh ? '引用' : 'CITATIONS'}</div>
             <div class="cit-num tabular-nums">📚 ${formatCitationsCompact(opts.liveCitations, lang)}</div>
           </div>
-          <div style="text-align:right;">
+          <div class="cit-impact-block">
             <div class="cit-kicker">${zh ? '增速' : 'IMPACT'}</div>
             <div class="cit-rate tabular-nums">+${card.impactRate}/${zh ? '刻' : 't'}</div>
           </div>
@@ -212,7 +215,11 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
                 (ax, idx) => `
               <div class="axis-row" data-axis-row="${idx}">
                 <div class="axis-row-top">
-                  <span class="axis-name">${escapeHtml(zh ? ax.nameZh : ax.nameEn)}</span>
+                  <span class="axis-name"><span class="axis-lbl-full">${escapeHtml(
+                    zh ? ax.nameZh : ax.nameEn
+                  )}</span><span class="axis-lbl-short">${escapeHtml(
+                  zh ? ax.shortZh : ax.shortEn
+                )}</span></span>
                   <span class="axis-score tabular-nums tier-text-${ax.tier}">${ax.score} <small>(${escapeHtml(
                   formatTopPercent(ax.rank, lang)
                 )})</small></span>
@@ -239,17 +246,35 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
             .join('')}
         </div>
 
-        <div class="abstract-box">
+        <div class="plate-lore-tabs" role="tablist">
+          <button type="button" class="px-btn ${
+            activeMobileLoreTab === 'abstract' ? 'brass' : ''
+          }" data-lore-tab="abstract">${zh ? '摘要' : 'Abstract'}</button>
+          <button type="button" class="px-btn ${
+            activeMobileLoreTab === 'review' ? 'brass' : ''
+          }" data-lore-tab="review">${zh ? '审稿' : 'Review'}</button>
+          <button type="button" class="px-btn ${
+            activeMobileLoreTab === 'annotation' ? 'brass' : ''
+          }" data-lore-tab="annotation">${zh ? '注记' : 'Origin'}</button>
+        </div>
+
+        <div class="abstract-box plate-lore-panel ${
+          activeMobileLoreTab === 'abstract' ? 'is-lore-active' : ''
+        }" data-lore-panel="abstract">
           <div class="box-kicker">ABSTRACT</div>
           <p>${escapeHtml(zh ? card.abstractZh : card.abstractEn)}</p>
         </div>
 
-        <div class="reviewer2-box">
+        <div class="reviewer2-box plate-lore-panel ${
+          activeMobileLoreTab === 'review' ? 'is-lore-active' : ''
+        }" data-lore-panel="review">
           <div class="box-kicker">${zh ? '审稿意见 · PEER REVIEW' : 'PEER REVIEW'}</div>
           <p>${escapeHtml(zh ? card.reviewer2Zh : card.reviewer2En)}</p>
         </div>
 
-        <div class="abstract-box" style="border-left: 4px solid ${escapeHtml(card.eraColor)};">
+        <div class="abstract-box plate-lore-panel ${
+          activeMobileLoreTab === 'annotation' ? 'is-lore-active' : ''
+        }" data-lore-panel="annotation" style="border-left: 4px solid ${escapeHtml(card.eraColor)};">
           <div class="box-kicker">${zh ? '历史注记 · ANNOTATION' : 'ANNOTATION'}</div>
           <p>${escapeHtml(zh ? card.annotationZh : card.annotationEn)}</p>
         </div>
@@ -308,6 +333,19 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
   });
   el.querySelectorAll<HTMLElement>('[data-axis-row]').forEach(node => {
     node.addEventListener('click', () => showAxisExplain(Number(node.dataset.axisRow)));
+  });
+
+  el.querySelectorAll<HTMLButtonElement>('[data-lore-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.nav();
+      activeMobileLoreTab = btn.dataset.loreTab as MobileLoreTab;
+      el.querySelectorAll<HTMLButtonElement>('[data-lore-tab]').forEach(b => {
+        b.classList.toggle('brass', b.dataset.loreTab === activeMobileLoreTab);
+      });
+      el.querySelectorAll<HTMLElement>('[data-lore-panel]').forEach(panel => {
+        panel.classList.toggle('is-lore-active', panel.dataset.lorePanel === activeMobileLoreTab);
+      });
+    });
   });
 
   return () => {

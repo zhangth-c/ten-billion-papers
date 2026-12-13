@@ -184,7 +184,7 @@ export function mountShelvesView(
             <div class="shelf-head">
               <div>
                 <strong>${fmt.icon} ${escapeHtml(zh ? fmt.titleZh : fmt.titleEn)}</strong>
-                <span style="font-size:12px; color:var(--ink-2); margin-left:6px;">· ${escapeHtml(
+                <span class="mobile-hide" style="font-size:12px; color:var(--ink-2); margin-left:6px;">· ${escapeHtml(
                   zh ? fmt.subZh : fmt.subEn
                 )}</span>
               </div>
@@ -474,9 +474,9 @@ export function mountTimelineView(
           <div class="shelf-head">
             <div>
               <strong>${escapeHtml(zh ? era.nameZh : era.nameEn)}</strong>
-              <span style="font-size:12px; color:var(--ink-2); font-family:var(--font-mono); margin-left:8px;">(${escapeHtml(
-                zh ? `平行纪元 ${spanLbl}` : `Archival Horizon ${spanLbl}`
-              )})</span>
+              <span style="font-size:12px; color:var(--ink-2); font-family:var(--font-mono); margin-left:6px;">(<span class="mobile-hide">${
+                zh ? '平行纪元 ' : 'Archival Horizon '
+              }</span>${escapeHtml(spanLbl)})</span>
             </div>
             <span class="px-chip">${sub.length} ${zh ? '部' : 'works'}</span>
           </div>

@@ -742,44 +742,41 @@ function mountDeskView(container: HTMLElement): void {
     const idx = revealSession.index;
 
     const headerBanner = document.createElement('div');
-    headerBanner.className = 'px-box';
-    headerBanner.style.padding = '8px 12px';
-    headerBanner.style.marginBottom = '10px';
-    headerBanner.style.display = 'flex';
-    headerBanner.style.justifyContent = 'space-between';
-    headerBanner.style.alignItems = 'center';
-    headerBanner.style.flexWrap = 'wrap';
-    headerBanner.style.gap = '8px';
+    headerBanner.className = 'px-box reveal-top-banner';
 
     headerBanner.innerHTML = `
-      <div>
-        <strong>${escapeHtml(zh ? revealSession.sourceTitleZh : revealSession.sourceTitleEn)}</strong>
-        <span class="px-chip" style="margin-left:6px;">${idx + 1}/${total}</span>
+      <div class="reveal-banner-left">
+        <strong class="reveal-banner-title">${escapeHtml(
+          zh ? revealSession.sourceTitleZh : revealSession.sourceTitleEn
+        )}</strong>
+        <span class="px-chip">${idx + 1}/${total}</span>
         ${
           revealSession.citationsEarnedOnOpen >= 1
-            ? `<span class="px-chip" style="color:var(--ok); margin-left:6px;">+${formatCitationsCompact(
+            ? `<span class="px-chip" style="color:var(--ok);">+${formatCitationsCompact(
                 Math.round(revealSession.citationsEarnedOnOpen),
                 state.lang
               )} 📚</span>`
             : ''
         }
       </div>
-      <div style="display:flex; gap:5px; flex-wrap:wrap;">
-        ${
-          total > 1
-            ? revealSession.cards
+      ${
+        total > 1
+          ? `<div class="reveal-banner-jumps">
+              ${revealSession.cards
                 .slice(0, 12)
                 .map(
                   (c, ci) => `
-              <button type="button" class="px-btn ${ci === idx ? 'brass' : ''}" style="padding:3px 7px; font-size:11.5px;" data-rev-jump="${ci}">
+              <button type="button" class="px-btn ${
+                ci === idx ? 'brass' : ''
+              }" style="padding:2px 6px; font-size:11px;" data-rev-jump="${ci}">
                 ${c.tierKey}·${c.score}
               </button>
             `
                 )
-                .join('')
-            : ''
-        }
-      </div>
+                .join('')}
+            </div>`
+          : ''
+      }
     `;
 
     const plateHost = document.createElement('div');
@@ -1214,14 +1211,12 @@ function mountGrantsView(container: HTMLElement): void {
   const canClaimCanon = availMilestone >= 10 && availMilestone > state.canonClaimedMilestone;
 
   const wrap = document.createElement('div');
-  wrap.style.display = 'flex';
-  wrap.style.flexDirection = 'column';
-  wrap.style.gap = '12px';
+  wrap.className = 'grants-view-wrap';
 
   wrap.innerHTML = `
-    <div class="px-box" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-      <span class="section-title">⚡ ${zh ? 'arXiv 免费草稿 (+5)' : 'Free arXiv Prompts (+5)'}</span>
-      <button type="button" class="px-btn primary" data-claim-spark="1" ${
+    <div class="px-box grants-spark-bar">
+      <span class="section-title grants-spark-title">⚡ ${zh ? 'arXiv 免费草稿 (+5)' : 'Free arXiv Prompts (+5)'}</span>
+      <button type="button" class="px-btn primary grants-action-btn" data-claim-spark="1" ${
         sparkRemMs > 0 || state.scholarLv < 2 ? 'disabled' : ''
       }>
         ${
@@ -1239,10 +1234,10 @@ function mountGrantsView(container: HTMLElement): void {
     ${
       canClaimCanon
         ? `
-      <div class="px-box" style="padding:12px 14px; border-color:var(--brass-hi); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <img src="./assets/emblem_nobel.png" alt="Canon" class="pixel-img" style="width:38px; height:38px;" />
-          <span class="section-title" style="color:var(--brass-hi);">🏛 Lv.${availMilestone} ${
+      <div class="px-box grants-canon-bar">
+        <div class="grants-canon-left">
+          <img src="./assets/emblem_nobel.png" alt="Canon" class="pixel-img grants-canon-icon" />
+          <span class="section-title grants-canon-title">🏛 Lv.${availMilestone} ${
             availMilestone % 50 === 0
               ? zh
                 ? '传世名篇金库'
@@ -1252,7 +1247,7 @@ function mountGrantsView(container: HTMLElement): void {
               : 'Great Works Reprint Folio'
           }</span>
         </div>
-        <button type="button" class="px-btn brass" data-claim-canon="1">${
+        <button type="button" class="px-btn brass grants-action-btn" data-claim-canon="1">${
           zh ? '领取' : 'Claim'
         }</button>
       </div>
@@ -1260,18 +1255,18 @@ function mountGrantsView(container: HTMLElement): void {
         : ''
     }
 
-    <div class="px-box" style="padding:14px;">
-      <div class="section-head" style="margin-bottom:12px;">
+    <div class="px-box grants-board-box">
+      <div class="section-head grants-board-head">
         <span class="section-title">📋 ${zh ? '征稿课题榜' : 'Call for Papers'}</span>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div class="grants-board-actions">
           <span class="px-chip tabular-nums">🔄 ${formatClock(nextRefreshMs)}</span>
-          <button type="button" class="px-btn primary" data-claim-all="1" ${
+          <button type="button" class="px-btn primary grants-action-btn" data-claim-all="1" ${
             state.scholarLv < 2 ? 'disabled' : ''
           }>${state.scholarLv < 2 ? '🔒 Lv.2' : zh ? '全领' : 'Claim All'}</button>
         </div>
       </div>
 
-      <div class="market-grid">
+      <div class="market-grid grants-slots-grid">
         ${state.market.slots
           .map((slot, idx) => {
             const { kind, count } = parsePackKey(slot.packKey);
@@ -1287,27 +1282,25 @@ function mountGrantsView(container: HTMLElement): void {
               <div class="market-slot-card px-box ${shelfBorder}" title="${escapeHtml(
               zh ? kind.subtitleZh : kind.subtitleEn
             )}">
-                <canvas class="pixel-canvas" data-slot-icon="${escapeHtml(
-                  kind.id
-                )}" style="width:40px; height:48px; flex-shrink:0;"></canvas>
-                <div style="flex:1; min-width:0;">
-                  <div style="font-weight:800; font-size:13px; margin-bottom:6px;">${escapeHtml(
-                    zh ? kind.nameZh : kind.nameEn
-                  )}</div>
-                  <button type="button" class="px-btn ${
-                    slot.claimed ? '' : 'primary'
-                  }" style="padding:4px 10px; font-size:12px;" data-claim-slot="${idx}" ${
+                <div class="slot-card-top">
+                  <canvas class="pixel-canvas slot-pack-canvas" data-slot-icon="${escapeHtml(
+                    kind.id
+                  )}"></canvas>
+                  <div class="slot-pack-name">${escapeHtml(zh ? kind.nameZh : kind.nameEn)}</div>
+                </div>
+                <button type="button" class="px-btn slot-claim-btn ${
+                  slot.claimed ? '' : 'primary'
+                }" data-claim-slot="${idx}" ${
               slot.claimed || state.scholarLv < 2 ? 'disabled' : ''
             }>
-                    ${
-                      state.scholarLv < 2
-                        ? '🔒 Lv.2'
-                        : slot.claimed
-                        ? '✓'
-                        : `${zh ? '申领' : 'Claim'} (${count}p)`
-                    }
-                  </button>
-                </div>
+                  ${
+                    state.scholarLv < 2
+                      ? '🔒 Lv.2'
+                      : slot.claimed
+                      ? '✓'
+                      : `${zh ? '申领' : 'Claim'} (${count}p)`
+                  }
+                </button>
               </div>
             `;
           })
@@ -1455,14 +1448,12 @@ function mountLibraryView(container: HTMLElement): void {
   libPage = Math.max(0, Math.min(libPage, totalPages - 1));
 
   const shell = document.createElement('div');
-  shell.style.display = 'flex';
-  shell.style.flexDirection = 'column';
-  shell.style.gap = '12px';
+  shell.className = 'lib-shell-wrap';
 
   shell.innerHTML = `
-    <div class="px-box" style="padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+    <div class="px-box lib-toolbar-box">
+      <div class="lib-toolbar-top">
+        <div class="lib-view-tabs">
           <button type="button" class="px-btn ${libraryView === 'grid' ? 'brass' : ''}" data-lib-view="grid">${
     zh ? '网格' : 'Grid'
   }</button>
@@ -1470,7 +1461,7 @@ function mountLibraryView(container: HTMLElement): void {
     zh ? '分类' : 'Shelves'
   }</button>
           <button type="button" class="px-btn ${libraryView === 'tree' ? 'brass' : ''}" data-lib-view="tree">${
-    zh ? '学科树' : 'Fields'
+    zh ? '学科' : 'Fields'
   }</button>
           <button type="button" class="px-btn ${libraryView === 'timeline' ? 'brass' : ''}" data-lib-view="timeline">${
     zh ? '编年' : 'Timeline'
@@ -1479,38 +1470,44 @@ function mountLibraryView(container: HTMLElement): void {
 
         ${
           libraryView === 'grid'
-            ? `<div style="display:flex; gap:5px;">
+            ? `<div class="lib-sub-tabs">
                 ${(['large', 'medium', 'small'] as const)
                   .map(
                     sz =>
                       `<button type="button" class="px-btn ${
                         gridSize === sz ? 'active-toggle' : ''
-                      }" style="padding:4px 8px; font-size:11.5px;" data-grid-sz="${sz}">${sz[0].toUpperCase()}</button>`
+                      }" data-grid-sz="${sz}">${sz[0].toUpperCase()}</button>`
                   )
                   .join('')}
               </div>`
             : libraryView === 'shelves'
-            ? `<div style="display:flex; gap:6px;">
+            ? `<div class="lib-sub-tabs">
                 <button type="button" class="px-btn ${
                   shelfDim === 'grade' ? 'active-toggle' : ''
-                }" data-shelf-dim="grade">${zh ? '品级' : 'Edition'}</button>
+                }" data-shelf-dim="grade"><span class="tab-lbl-full">${
+                zh ? '品级' : 'Edition'
+              }</span><span class="tab-lbl-short">${zh ? '品级' : 'Tier'}</span></button>
                 <button type="button" class="px-btn ${
                   shelfDim === 'format' ? 'active-toggle' : ''
-                }" data-shelf-dim="format">${zh ? '体裁' : 'Format'}</button>
+                }" data-shelf-dim="format"><span class="tab-lbl-full">${
+                zh ? '体裁' : 'Format'
+              }</span><span class="tab-lbl-short">${zh ? '体裁' : 'Type'}</span></button>
                 <button type="button" class="px-btn ${
                   shelfDim === 'model' ? 'active-toggle' : ''
-                }" data-shelf-dim="model">${zh ? '智能体' : 'Agents'}</button>
+                }" data-shelf-dim="model"><span class="tab-lbl-full">${
+                zh ? '智能体' : 'Agents'
+              }</span><span class="tab-lbl-short">${zh ? '模型' : 'Agent'}</span></button>
               </div>`
             : ''
         }
       </div>
 
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <input type="search" class="px-input" data-role="lib-q" placeholder="${
+      <div class="lib-filter-row">
+        <input type="search" class="px-input lib-search-input" data-role="lib-q" placeholder="${
           zh ? '搜索...' : 'Search...'
-        }" value="${escapeHtml(libQuery)}" style="flex:1; min-width:180px;" />
+        }" value="${escapeHtml(libQuery)}" />
 
-        <select class="px-select" data-role="lib-tier">
+        <select class="px-select lib-filter-select" data-role="lib-tier">
           <option value="all" ${libTierFilter === 'all' ? 'selected' : ''}>${
     zh ? '全部' : 'All'
   } (${allCards.length})</option>
@@ -1534,7 +1531,7 @@ function mountLibraryView(container: HTMLElement): void {
           <option value="0" ${libTierFilter === '0' ? 'selected' : ''}>N</option>
         </select>
 
-        <select class="px-select" data-role="lib-sort">
+        <select class="px-select lib-filter-select" data-role="lib-sort">
           <option value="acquired" ${libSort === 'acquired' ? 'selected' : ''}>${
     zh ? '最新' : 'Recent'
   }</option>
@@ -1723,27 +1720,25 @@ function mountAwardsView(container: HTMLElement): void {
   const tierHexVar = ['var(--tier-0)', 'var(--tier-1)', 'var(--tier-2)', 'var(--tier-3)', 'var(--tier-4)'];
 
   const wrap = document.createElement('div');
-  wrap.style.display = 'flex';
-  wrap.style.flexDirection = 'column';
-  wrap.style.gap = '10px';
+  wrap.className = 'awards-view-wrap';
 
   const cardsHtml =
     awardsFilter === 'unlocks'
       ? UNLOCK_ROADMAP.map(u => {
           const unlocked = state.scholarLv >= u.lv;
           return `
-            <div class="px-box" style="padding:8px 10px; background:var(--bg-2); border-color:${
+            <div class="px-box award-track-card" style="background:var(--bg-2); border-color:${
               unlocked ? 'var(--ok)' : 'var(--line)'
             }; opacity:${unlocked ? '1' : '0.62'};">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong style="font-size:13px; color:${unlocked ? 'var(--brass-hi)' : 'var(--ink-0)'}">${escapeHtml(
+              <div class="award-card-top">
+                <strong class="award-card-title" style="color:${unlocked ? 'var(--brass-hi)' : 'var(--ink-0)'}">${escapeHtml(
                   zh ? u.labelZh : u.labelEn
                 )}</strong>
-                <span class="px-chip tabular-nums" style="font-size:11px; padding:1px 6px;">${
+                <span class="px-chip tabular-nums award-lv-chip">${
                   unlocked ? '✓' : '🔒'
                 } Lv.${u.lv}</span>
               </div>
-              <div style="font-size:11.5px; color:var(--ink-2); margin-top:3px;">${escapeHtml(
+              <div class="award-card-desc">${escapeHtml(
                 zh ? u.detailZh : u.detailEn
               )}</div>
             </div>
@@ -1775,19 +1770,19 @@ function mountAwardsView(container: HTMLElement): void {
               .join('');
 
             return `
-            <div class="px-box" style="padding:9px 11px; background:var(--bg-2); border-color:${
+            <div class="px-box award-track-card" style="background:var(--bg-2); border-color:${
               tierDone > 0 ? accent : 'var(--line)'
             };">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-                  <span style="font-size:15px; line-height:1;">${tr.icon}</span>
-                  <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(
+              <div class="award-card-top">
+                <div class="award-card-name-wrap">
+                  <span class="award-card-icon">${tr.icon}</span>
+                  <strong class="award-card-title">${escapeHtml(
                     zh ? tr.nameZh : tr.nameEn
                   )}</strong>
                 </div>
-                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <div class="award-card-right">
                   <span class="award-tier-dots">${dotsHtml}</span>
-                  <span class="tabular-nums" style="font-family:var(--font-mono); font-size:11px; color:${
+                  <span class="tabular-nums award-card-prog" style="color:${
                     isMastered ? accent : 'var(--ink-2)'
                   };">${
                     isMastered
@@ -1800,11 +1795,11 @@ function mountAwardsView(container: HTMLElement): void {
                 </div>
               </div>
 
-              <div style="font-size:11.5px; color:var(--ink-2); margin-bottom:6px;">
+              <div class="award-card-desc">
                 ${escapeHtml(zh ? tr.descZh : tr.descEn)}
               </div>
 
-              <div class="meter-track" style="height:5px;">
+              <div class="meter-track award-card-meter">
                 <div class="meter-fill-draft" style="width:${pct}%; background:${accent};"></div>
               </div>
             </div>
@@ -1815,29 +1810,29 @@ function mountAwardsView(container: HTMLElement): void {
   wrap.innerHTML = `
     <div data-role="scholar-stats-host"></div>
 
-    <div class="px-box" style="padding:12px;">
-      <div class="section-head" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
+    <div class="px-box awards-list-box">
+      <div class="section-head awards-list-head">
+        <div style="display:flex; align-items:center; gap:7px;">
           <span class="section-title">🏆 ${zh ? '荣誉' : 'Awards'}</span>
           <span class="px-chip tabular-nums" style="color:var(--brass-hi);">${earnedMedals}/${totalMedals}</span>
         </div>
-        <div style="display:flex; gap:5px; flex-wrap:wrap;">
-          <button type="button" class="px-btn ${awardsFilter === 'all' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="all">${
+        <div class="awards-filter-tabs">
+          <button type="button" class="px-btn ${awardsFilter === 'all' ? 'brass' : ''}" data-awards-filter="all">${
             zh ? '全部' : 'All'
           }</button>
-          <button type="button" class="px-btn ${awardsFilter === 'prize' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="prize">${
+          <button type="button" class="px-btn ${awardsFilter === 'prize' ? 'brass' : ''}" data-awards-filter="prize">${
             zh ? '大奖' : 'Prizes'
           }</button>
-          <button type="button" class="px-btn ${awardsFilter === 'career' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="career">${
+          <button type="button" class="px-btn ${awardsFilter === 'career' ? 'brass' : ''}" data-awards-filter="career">${
             zh ? '生涯' : 'Career'
           }</button>
-          <button type="button" class="px-btn ${awardsFilter === 'unlocks' ? 'brass' : ''}" style="padding:3px 9px; font-size:12px;" data-awards-filter="unlocks">${
+          <button type="button" class="px-btn ${awardsFilter === 'unlocks' ? 'brass' : ''}" data-awards-filter="unlocks">${
             zh ? '解锁' : 'Unlocks'
           }</button>
         </div>
       </div>
 
-      <div class="market-grid">
+      <div class="market-grid awards-cards-grid">
         ${cardsHtml}
       </div>
     </div>
@@ -1871,7 +1866,7 @@ function mountSealView(container: HTMLElement): void {
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-      <input type="text" class="px-input" data-role="doi-in" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" style="flex:1; min-width:240px; font-family:var(--font-mono);" />
+      <input type="text" class="px-input" data-role="doi-in" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" style="flex:1; min-width:0; font-family:var(--font-mono);" />
       <button type="button" class="px-btn primary" data-role="doi-claim-btn">${
         zh ? '兑换' : 'Claim'
       }</button>
