@@ -1953,6 +1953,8 @@ function renderApp(): void {
     unmountPlateCleanup();
     unmountPlateCleanup = null;
   }
+  if (document.documentElement.scrollLeft !== 0) document.documentElement.scrollLeft = 0;
+  if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
 
   appRoot.innerHTML = `
     <div class="app-shell">
