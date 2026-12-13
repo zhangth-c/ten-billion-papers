@@ -15,6 +15,10 @@
   --ok: #34d399;
   --warn: #f59e0b;
   --danger: #f87171;
+  --cyan-bg: rgba(6, 182, 212, 0.22);
+  --cyan-bg-active: rgba(6, 182, 212, 0.36);
+  --cyan-border: #22d3ee;
+  --cyan-ink: #a5f3fc;
 
   --tier-0: #7f8ea3;
   --tier-1: #3b82f6;
@@ -55,6 +59,10 @@
   --ok: #047857;
   --warn: #b45309;
   --danger: #dc2626;
+  --cyan-bg: rgba(6, 182, 212, 0.16);
+  --cyan-bg-active: rgba(6, 182, 212, 0.28);
+  --cyan-border: #0891b2;
+  --cyan-ink: #0e7490;
 
   --tier-0: #5c687a;
   --tier-1: #1d4ed8;
@@ -2069,6 +2077,27 @@ option {
     font-size: 11px;
     justify-content: center;
     min-width: 0;
+  }
+
+  .skill-pill-btn:not(:disabled) {
+    background: var(--cyan-bg);
+    border-color: var(--cyan-border);
+    color: var(--cyan-ink);
+  }
+
+  .skill-pill-btn:not(:disabled):active {
+    background: var(--cyan-bg-active);
+  }
+
+  .skill-pill-btn.active-toggle:not(:disabled) {
+    background: rgba(52, 211, 153, 0.24);
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+
+  .skill-pill-btn.recommended:not(:disabled) {
+    border-color: var(--brass-hi);
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.42), var(--shadow-btn);
   }
 
   .skill-pill-label {
