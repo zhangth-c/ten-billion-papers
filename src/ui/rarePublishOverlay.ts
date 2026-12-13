@@ -79,17 +79,19 @@ export function playRarePublishSequence(opts: RarePublishOpts): Promise<void> {
       done = true;
       window.clearTimeout(flashTimer);
       window.clearTimeout(autoTimer);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       backdrop.remove();
       resolve();
     };
     const onKey = (ev: KeyboardEvent) => {
+      if (ev.repeat) return;
       if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'Escape') {
         ev.preventDefault();
+        ev.stopImmediatePropagation();
         finish();
       }
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     backdrop.addEventListener('click', finish);
     const autoTimer = window.setTimeout(finish, isUR ? 3600 : 2800);
   });

@@ -37,6 +37,14 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
 
+  let closed = false;
+  const closeModal = () => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onModalKey, true);
+    backdrop.remove();
+  };
+
   const renderModalInner = (lastRewards: CrackedClusterReward[] = []) => {
     const clusters = opts.getClustersAvailable();
     const segsHtml = RARITY_META.map((rm, idx) => {
@@ -71,7 +79,7 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
       <div class="modal-dialog levelup-dialog px-box">
         <div class="section-head" style="margin-bottom:10px;">
           <span class="section-title">🎓 Lv.${fromLv} → Lv.${toLv}</span>
-          <button type="button" class="px-btn" data-close="1">✕</button>
+          <button type="button" class="px-btn" data-close="1">✕ <span class="hotkey-pill">Esc</span></button>
         </div>
 
         <div class="odds-panel" style="margin-bottom:12px;">
@@ -131,12 +139,14 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
             ${
               clusters > 0
                 ? `<div style="display:flex; gap:6px;">
-                    <button type="button" class="px-btn brass" data-crack="1">${zh ? '开启 ×1' : 'Open 1'}</button>
+                    <button type="button" class="px-btn brass" data-crack="1">${zh ? '开启 ×1' : 'Open 1'}${
+                    clusters === 1 ? ' <span class="hotkey-pill">C</span>' : ''
+                  }</button>
                     ${
                       clusters > 1
                         ? `<button type="button" class="px-btn primary" data-crack="${clusters}">${
                             zh ? `全开 (${clusters})` : `All (${clusters})`
-                          }</button>`
+                          } <span class="hotkey-pill">C</span></button>`
                         : ''
                     }
                   </div>`
@@ -167,13 +177,13 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
     `;
 
     backdrop.querySelectorAll('[data-close]').forEach(b =>
-      b.addEventListener('click', () => backdrop.remove())
+      b.addEventListener('click', () => closeModal())
     );
     backdrop.querySelectorAll<HTMLButtonElement>('[data-switch-model]').forEach(b =>
       b.addEventListener('click', () => {
         sfx.nav();
         opts.onActivateModel(b.dataset.switchModel as AgentModelId);
-        backdrop.remove();
+        closeModal();
       })
     );
     backdrop.querySelectorAll<HTMLButtonElement>('[data-crack]').forEach(b =>
@@ -188,14 +198,36 @@ export function showLevelUpModal(opts: LevelUpModalOpts): void {
       b.addEventListener('click', () => {
         sfx.nav();
         opts.onJumpToPack(b.dataset.jumpPack!);
-        backdrop.remove();
+        closeModal();
       })
     );
   };
 
+  const onModalKey = (ev: KeyboardEvent) => {
+    if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.code === 'Escape' || ev.code === 'Space' || ev.code === 'Enter') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      sfx.nav();
+      closeModal();
+      return;
+    }
+    if (ev.code === 'KeyC') {
+      const clusters = opts.getClustersAvailable();
+      if (clusters > 0) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        sfx.grillCrit();
+        const rewards = opts.onCrackClusters(clusters);
+        renderModalInner(rewards);
+      }
+    }
+  };
+
   renderModalInner();
+  window.addEventListener('keydown', onModalKey, true);
   backdrop.addEventListener('click', ev => {
-    if (ev.target === backdrop) backdrop.remove();
+    if (ev.target === backdrop) closeModal();
   });
   document.body.appendChild(backdrop);
 }

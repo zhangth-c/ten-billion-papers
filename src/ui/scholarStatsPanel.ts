@@ -1,7 +1,6 @@
 import { RARITY_META } from '../data/eras.ts';
 import type { Lang, PaperCard } from '../data/types.ts';
 import {
-  computeChoiceQualityMultiplier,
   resolveBasePackWeights,
   resolvePackWeights,
   type PackKindDef,
@@ -48,15 +47,6 @@ export function renderLiveTierOddsHtml(params: {
   const lv1Shares = resolveBasePackWeights(kind, 1);
   const lvBaseShares = resolveBasePackWeights(kind, scholarLv);
   const liveShares = resolvePackWeights(kind, scholarLv, choiceCtx);
-  const qMult = computeChoiceQualityMultiplier(choiceCtx);
-  const qPct = Math.round((qMult - 1) * 100);
-
-  let multChip = `<span class="odds-mod-pill neutral tabular-nums">1.00× ${zh ? '基准' : 'Base'}</span>`;
-  if (qPct > 0) {
-    multChip = `<span class="odds-mod-pill up tabular-nums">▲ +${qPct}% ${zh ? '高阶加成' : 'Quality'}</span>`;
-  } else if (qPct < 0) {
-    multChip = `<span class="odds-mod-pill down tabular-nums">▼ ${qPct}% ${zh ? '状态折损' : 'Penalty'}</span>`;
-  }
 
   // Visual bar segments: give non-zero rare tiers a tiny minimum visual slice so all 5 active tiers are visible
   const visualWeights = liveShares.map(p => (p <= 0 ? 0 : Math.max(0.022, Math.pow(p, 0.52))));
@@ -103,10 +93,6 @@ export function renderLiveTierOddsHtml(params: {
 
   return `
     <div class="odds-panel">
-      <div class="odds-head">
-        <span class="odds-title">${zh ? '实时五阶产出率' : 'LIVE 5-TIER ODDS'} · <span class="brass-text">LV.${scholarLv}</span></span>
-        ${multChip}
-      </div>
       <div class="odds-spectrum-bar">${segsHtml}</div>
       <div class="odds-cells-grid">${cellsHtml}</div>
     </div>

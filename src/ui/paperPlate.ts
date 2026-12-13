@@ -14,8 +14,8 @@ export interface PaperPlateOptions {
   isFavorite: boolean;
   onToggleFavorite: () => boolean;
   onOpenShareModal: (card: PaperCard) => void;
-  primaryAction?: { label: string; onClick: () => void };
-  secondaryAction?: { label: string; onClick: () => void };
+  primaryAction?: { label: string; hotkeyHint?: string; onClick: () => void };
+  secondaryAction?: { label: string; hotkeyHint?: string; onClick: () => void };
 }
 
 function escapeHtml(s: string): string {
@@ -114,16 +114,24 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
       <div class="plate-topbar-left">
         ${
           opts.primaryAction
-            ? `<button type="button" class="px-btn primary" data-role="pri-btn">${escapeHtml(
+            ? `<button type="button" class="px-btn primary" data-role="pri-btn"><span>${escapeHtml(
                 opts.primaryAction.label
-              )}</button>`
+              )}</span>${
+                opts.primaryAction.hotkeyHint
+                  ? `<span class="hotkey-pill">${escapeHtml(opts.primaryAction.hotkeyHint)}</span>`
+                  : ''
+              }</button>`
             : ''
         }
         ${
           opts.secondaryAction
-            ? `<button type="button" class="px-btn" data-role="sec-btn">${escapeHtml(
+            ? `<button type="button" class="px-btn" data-role="sec-btn"><span>${escapeHtml(
                 opts.secondaryAction.label
-              )}</button>`
+              )}</span>${
+                opts.secondaryAction.hotkeyHint
+                  ? `<span class="hotkey-pill">${escapeHtml(opts.secondaryAction.hotkeyHint)}</span>`
+                  : ''
+              }</button>`
             : ''
         }
       </div>
@@ -338,9 +346,21 @@ export function openSharePaperModal(
     </div>
   `;
 
-  backdrop.querySelector('[data-close]')!.addEventListener('click', () => backdrop.remove());
+  const closeShare = () => {
+    window.removeEventListener('keydown', onShareKey, true);
+    backdrop.remove();
+  };
+  const onShareKey = (ev: KeyboardEvent) => {
+    if (!ev.repeat && ev.code === 'Escape') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      closeShare();
+    }
+  };
+  window.addEventListener('keydown', onShareKey, true);
+  backdrop.querySelector('[data-close]')!.addEventListener('click', closeShare);
   backdrop.addEventListener('click', ev => {
-    if (ev.target === backdrop) backdrop.remove();
+    if (ev.target === backdrop) closeShare();
   });
   const copyBtn = backdrop.querySelector<HTMLButtonElement>('[data-copy]')!;
   copyBtn.addEventListener('click', () => {

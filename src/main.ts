@@ -266,6 +266,11 @@ function promptFirstAuthorName(defaultName = 'T. Zhang'): Promise<string | null>
     backdrop.querySelector('[data-ok]')!.addEventListener('click', () => finish(inp.value.trim() || defaultName));
     inp.addEventListener('keydown', ev => {
       if (ev.key === 'Enter') finish(inp.value.trim() || defaultName);
+      else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(null);
+      }
     });
     document.body.appendChild(backdrop);
     inp.focus();
@@ -571,7 +576,22 @@ function openSaveBackupModal(): void {
     </div>
   `;
   const txt = backdrop.querySelector<HTMLTextAreaElement>('[data-role="save-txt"]')!;
-  backdrop.querySelector('[data-close]')!.addEventListener('click', () => backdrop.remove());
+  const closeBackup = () => {
+    window.removeEventListener('keydown', onBackupKey, true);
+    backdrop.remove();
+  };
+  const onBackupKey = (ev: KeyboardEvent) => {
+    if (!ev.repeat && ev.code === 'Escape') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      closeBackup();
+    }
+  };
+  window.addEventListener('keydown', onBackupKey, true);
+  backdrop.addEventListener('click', ev => {
+    if (ev.target === backdrop) closeBackup();
+  });
+  backdrop.querySelector('[data-close]')!.addEventListener('click', closeBackup);
   backdrop.querySelector('[data-copy]')!.addEventListener('click', () => {
     navigator.clipboard?.writeText(txt.value);
     showToast('✓');
@@ -587,7 +607,7 @@ function openSaveBackupModal(): void {
     lastCelebratedLv = state.scholarLv;
     deskSession = createDeskSession(state.activeModel, activePackKind());
     saveGameState(state);
-    backdrop.remove();
+    closeBackup();
     renderApp();
   });
   backdrop.querySelector('[data-reset]')!.addEventListener('click', () => {
@@ -605,7 +625,7 @@ function openSaveBackupModal(): void {
     revealSession = null;
     deskSession = createDeskSession(state.activeModel, activePackKind());
     saveGameState(state);
-    backdrop.remove();
+    closeBackup();
     renderApp();
   });
   document.body.appendChild(backdrop);
@@ -623,17 +643,17 @@ function renderHeaderHtml(): string {
 
   return `
     <header class="top-header px-box">
-      <div class="brand-title-wrap">
-        <img src="./favicon.svg" alt="10B" class="pixel-img" style="width:26px; height:26px;" />
-        <div>
+      <div class="header-left-group">
+        <div class="brand-title-wrap">
+          <img src="./favicon.svg" alt="10B" class="pixel-img brand-icon" />
           <h1 class="brand-title">${zh ? '百亿论文馆' : '10 BILLION PAPERS'}</h1>
         </div>
-      </div>
 
-      <div class="header-status-strip" title="${escapeHtml(nextTip)}">
-        <span class="lv-pill">LV.${state.scholarLv}</span>
-        <div class="lv-mini-bar" title="${Math.round(lvInfo.progress01 * 100)}%">
-          <div class="lv-progress-fill" style="width:${Math.round(lvInfo.progress01 * 100)}%"></div>
+        <div class="header-status-strip" title="${escapeHtml(nextTip)}">
+          <span class="lv-pill">LV.${state.scholarLv}</span>
+          <div class="lv-mini-bar" title="${Math.round(lvInfo.progress01 * 100)}%">
+            <div class="lv-progress-fill" style="width:${Math.round(lvInfo.progress01 * 100)}%"></div>
+          </div>
         </div>
       </div>
 
@@ -641,14 +661,14 @@ function renderHeaderHtml(): string {
         ${
           state.computeClusters > 0
             ? `<button type="button" class="px-btn brass" data-action="open-clusters">
-                <img src="./assets/emblem_compute.png" alt="" class="pixel-img" style="width:16px; height:16px;" />
+                <img src="./assets/emblem_compute.png" alt="" class="pixel-img" style="width:15px; height:15px;" />
                 ×${state.computeClusters}
               </button>`
             : ''
         }
         ${
           state.computeClusters > 1
-            ? `<button type="button" class="px-btn" data-action="open-all-clusters">${
+            ? `<button type="button" class="px-btn mobile-hide" data-action="open-all-clusters">${
                 zh ? '全开' : 'All'
               }</button>`
             : ''
@@ -671,12 +691,25 @@ function renderTabsHtml(): string {
   const marketReady = hasMarketReadyClaim(state);
   const queued = totalQueuedPacks(state);
 
-  const tabs: { id: ActiveTab; label: string; dot?: boolean }[] = [
-    { id: 'desk', label: zh ? `写作台 (${queued})` : `Desk (${queued})` },
-    { id: 'grants', label: zh ? '课题' : 'Grants', dot: marketReady },
-    { id: 'library', label: zh ? `论文库 (${state.collected.length})` : `Library (${state.collected.length})` },
-    { id: 'awards', label: zh ? '荣誉' : 'Awards', dot: state.computeClusters > 0 },
-    { id: 'seal', label: 'DOI' },
+  const tabs: { id: ActiveTab; label: string; shortLabel: string; dot?: boolean }[] = [
+    {
+      id: 'desk',
+      label: zh ? `写作台 (${queued})` : `Desk (${queued})`,
+      shortLabel: zh ? `写作·${queued}` : `Desk·${queued}`,
+    },
+    { id: 'grants', label: zh ? '课题' : 'Grants', shortLabel: zh ? '课题' : 'Grants', dot: marketReady },
+    {
+      id: 'library',
+      label: zh ? `论文库 (${state.collected.length})` : `Library (${state.collected.length})`,
+      shortLabel: zh ? `馆藏·${state.collected.length}` : `Lib·${state.collected.length}`,
+    },
+    {
+      id: 'awards',
+      label: zh ? '荣誉' : 'Awards',
+      shortLabel: zh ? '荣誉' : 'Awards',
+      dot: state.computeClusters > 0,
+    },
+    { id: 'seal', label: 'DOI', shortLabel: 'DOI' },
   ];
 
   return `
@@ -687,7 +720,8 @@ function renderTabsHtml(): string {
         <button type="button" class="px-btn tab-btn ${activeTab === t.id ? 'active' : ''}" data-tab="${
             t.id
           }">
-          ${escapeHtml(t.label)}
+          <span class="tab-lbl-full">${escapeHtml(t.label)}</span>
+          <span class="tab-lbl-short">${escapeHtml(t.shortLabel)}</span>
           ${t.dot ? `<span class="dot-alert"></span>` : ''}
         </button>
       `
@@ -782,6 +816,7 @@ function mountDeskView(container: HTMLElement): void {
         idx + 1 < total
           ? {
               label: `${zh ? '下一篇' : 'Next'} (${idx + 2}/${total}) →`,
+              hotkeyHint: 'Space',
               onClick: () => {
                 revealSession!.index++;
                 renderApp();
@@ -789,6 +824,7 @@ function mountDeskView(container: HTMLElement): void {
             }
           : {
               label: zh ? '← 返回写作台' : '← Desk',
+              hotkeyHint: 'Space / Esc',
               onClick: () => {
                 revealSession = null;
                 renderApp();
@@ -797,7 +833,8 @@ function mountDeskView(container: HTMLElement): void {
       secondaryAction:
         idx + 1 < total
           ? {
-              label: zh ? '完成' : 'Done',
+              label: zh ? '← 写作台' : '← Desk',
+              hotkeyHint: 'Esc',
               onClick: () => {
                 revealSession = null;
                 renderApp();
@@ -823,10 +860,10 @@ function mountDeskView(container: HTMLElement): void {
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button type="button" class="px-btn primary" data-prospect="1">+3 ${
           zh ? 'arXiv 草稿' : 'arXiv Prompts'
-        }</button>
+        } <span class="hotkey-pill">Space</span></button>
         <button type="button" class="px-btn" data-goto-grants="1">${
           zh ? '前往课题榜 →' : 'Grants →'
-        }</button>
+        } <span class="hotkey-pill">G</span></button>
       </div>
     `;
     emptyBox.querySelector('[data-prospect]')!.addEventListener('click', () => {
@@ -863,13 +900,13 @@ function mountDeskView(container: HTMLElement): void {
   wrapper.className = 'lab-layout';
   wrapper.innerHTML = `
     <section class="desk-panel px-box">
-      <div class="section-head">
-        <div>
-          <span class="section-title">${escapeHtml(zh ? selKind.nameZh : selKind.nameEn)}</span>
-          <span class="brass-text tabular-nums" style="margin-left:6px;">×${selQty}</span>
-          <span class="px-chip" style="margin-left:6px;">${selCount}p</span>
+      <div class="section-head desk-pack-head">
+        <div class="desk-pack-title-row">
+          <span class="section-title desk-pack-title">${escapeHtml(zh ? selKind.nameZh : selKind.nameEn)}</span>
+          <span class="brass-text tabular-nums" style="margin-left:5px;">×${selQty}</span>
+          <span class="px-chip" style="margin-left:5px;">${selCount}p</span>
         </div>
-        <span class="px-chip" style="color:var(--brass-hi);">+${polishPct}% ${
+        <span class="px-chip mobile-hide" style="color:var(--brass-hi);">+${polishPct}% ${
     zh ? '档次' : 'Grade'
   }</span>
       </div>
@@ -892,7 +929,7 @@ function mountDeskView(container: HTMLElement): void {
                 ? `<span class="px-chip stage-hud-chip" style="border-color:#38bdf8; color:#7dd3fc;">MCP</span>`
                 : ''
             }
-            <span class="px-chip stage-hud-chip">${escapeHtml(
+            <span class="px-chip stage-hud-chip mobile-hide">${escapeHtml(
               activeEffortDef.tokenRateLabel
             )}</span>
           </div>
@@ -982,9 +1019,9 @@ function mountDeskView(container: HTMLElement): void {
                   : `Lv.${sk.unlockLv} · ${zh ? sk.descZh : sk.descEn}`
               )}"
             >
-              <span>${
+              <span class="skill-pill-label">${
                 !unlocked
-                  ? `🔒 ${escapeHtml(zh ? sk.shortZh : sk.shortEn)} · Lv.${sk.unlockLv}`
+                  ? `🔒 <span class="mobile-hide">${escapeHtml(zh ? sk.shortZh : sk.shortEn)} · </span>Lv.${sk.unlockLv}`
                   : isToggledOn
                   ? `✓ ${escapeHtml(zh ? sk.shortZh : sk.shortEn)}`
                   : escapeHtml(zh ? sk.shortZh : sk.shortEn)
@@ -1372,8 +1409,18 @@ function mountLibraryView(container: HTMLElement): void {
       },
       primaryAction: {
         label: zh ? '← 返回' : '← Back',
+        hotkeyHint: 'Esc',
         onClick: () => {
           inspectLibraryCard = null;
+          renderApp();
+        },
+      },
+      secondaryAction: {
+        label: zh ? '← 写作台' : '← Desk',
+        hotkeyHint: 'D',
+        onClick: () => {
+          inspectLibraryCard = null;
+          activeTab = 'desk';
           renderApp();
         },
       },
@@ -2013,13 +2060,128 @@ function renderApp(): void {
 }
 
 window.addEventListener('keydown', ev => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const tag = (ev.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (document.querySelector('.modal-backdrop') || document.querySelector('.rare-overlay-backdrop')) {
     return;
   }
-  if (activeTab !== 'desk' || revealSession) return;
 
+  // 1. Published Paper Reveal Page: Space/Enter/-> advances (or returns to Desk on last), Esc/Backspace/D jumps straight to Desk
+  if (activeTab === 'desk' && revealSession) {
+    if (ev.repeat) return;
+    if (ev.code === 'Escape' || ev.code === 'Backspace' || ev.code === 'KeyD') {
+      ev.preventDefault();
+      sfx.nav();
+      revealSession = null;
+      renderApp();
+      return;
+    }
+    if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'ArrowRight') {
+      ev.preventDefault();
+      sfx.nav();
+      if (revealSession.index + 1 < revealSession.cards.length) {
+        revealSession.index++;
+      } else {
+        revealSession = null;
+      }
+      renderApp();
+      return;
+    }
+    if (ev.code === 'ArrowLeft' && revealSession.index > 0) {
+      ev.preventDefault();
+      sfx.nav();
+      revealSession.index--;
+      renderApp();
+      return;
+    }
+    if (ev.code === 'KeyF') {
+      ev.preventDefault();
+      sfx.nav();
+      const curCard = revealSession.cards[revealSession.index] ?? revealSession.cards[0];
+      if (curCard) {
+        toggleFavoritePaper(state, curCard.key);
+        saveGameState(state);
+        renderApp();
+      }
+      return;
+    }
+    return;
+  }
+
+  // 2. Library / DOI-Imported Paper Page: D or Space jumps straight to Desk, Esc/Backspace returns to Library
+  if (activeTab === 'library' && inspectLibraryCard) {
+    if (ev.repeat) return;
+    if (ev.code === 'KeyD' || ev.code === 'Space') {
+      ev.preventDefault();
+      sfx.nav();
+      inspectLibraryCard = null;
+      activeTab = 'desk';
+      renderApp();
+      return;
+    }
+    if (ev.code === 'Escape' || ev.code === 'Backspace') {
+      ev.preventDefault();
+      sfx.nav();
+      inspectLibraryCard = null;
+      renderApp();
+      return;
+    }
+    if (ev.code === 'KeyF') {
+      ev.preventDefault();
+      sfx.nav();
+      toggleFavoritePaper(state, inspectLibraryCard.key);
+      saveGameState(state);
+      renderApp();
+      return;
+    }
+    return;
+  }
+
+  // 3. Non-Desk Tabs: D or Esc jumps back to Desk; on Grants, Space/C claims available grants
+  if (activeTab !== 'desk') {
+    if (ev.repeat) return;
+    if (ev.code === 'KeyD' || ev.code === 'Escape') {
+      ev.preventDefault();
+      sfx.nav();
+      activeTab = 'desk';
+      renderApp();
+      return;
+    }
+    if (activeTab === 'grants' && (ev.code === 'Space' || ev.code === 'KeyC')) {
+      ev.preventDefault();
+      const claimSpark = document.querySelector<HTMLButtonElement>('[data-claim-spark]:not(:disabled)');
+      const claimCanon = document.querySelector<HTMLButtonElement>('[data-claim-canon]:not(:disabled)');
+      const claimAll = document.querySelector<HTMLButtonElement>('[data-claim-all]:not(:disabled)');
+      if (claimCanon) claimCanon.click();
+      else if (claimSpark) claimSpark.click();
+      else if (claimAll) claimAll.click();
+      return;
+    }
+    return;
+  }
+
+  // 4. Desk Page: Empty Queue shortcuts
+  if (totalQueuedPacks(state) <= 0) {
+    if (ev.repeat) return;
+    if (ev.code === 'Space' || ev.code === 'Enter') {
+      ev.preventDefault();
+      sfx.typeTap();
+      addPackToQueue(state, 'arxivSpark:1', 3);
+      saveGameState(state);
+      renderApp();
+      return;
+    }
+    if (ev.code === 'KeyG') {
+      ev.preventDefault();
+      sfx.nav();
+      activeTab = 'grants';
+      renderApp();
+    }
+    return;
+  }
+
+  // 5. Active Desk Gameplay
   if (ev.code === 'Space') {
     ev.preventDefault();
     handleDeskSkillAction('desk_tap');
@@ -2029,6 +2191,64 @@ window.addEventListener('keydown', ev => {
   if (idx >= 0 && idx < AGENT_SKILLS.length) {
     ev.preventDefault();
     handleDeskSkillAction(AGENT_SKILLS[idx].id);
+    return;
+  }
+  if (ev.repeat) return;
+
+  if (ev.code === 'KeyC' && state.computeClusters > 0) {
+    ev.preventDefault();
+    appRoot.querySelector<HTMLButtonElement>('[data-action="open-all-clusters"], [data-action="open-clusters"]')?.click();
+    return;
+  }
+  if (ev.code === 'KeyG') {
+    ev.preventDefault();
+    sfx.nav();
+    activeTab = 'grants';
+    renderApp();
+    return;
+  }
+  if (ev.code === 'KeyM') {
+    ev.preventDefault();
+    const unlockedModels = AGENT_MODELS.filter(m => isModelUnlocked(state, m.id));
+    if (unlockedModels.length > 1) {
+      const curIdx = unlockedModels.findIndex(m => m.id === state.activeModel);
+      const next = unlockedModels[(curIdx + 1) % unlockedModels.length];
+      sfx.nav();
+      state.activeModel = next.id;
+      deskSession = createDeskSession(next.id, activePackKind());
+      saveGameState(state);
+      renderApp();
+    }
+    return;
+  }
+  if (ev.code === 'KeyE') {
+    ev.preventDefault();
+    const unlockedEfforts = EFFORT_LEVELS.filter(e => isEffortUnlocked(state, e.id));
+    if (unlockedEfforts.length > 1) {
+      const curIdx = unlockedEfforts.findIndex(e => e.id === state.activeEffort);
+      const next = unlockedEfforts[(curIdx + 1) % unlockedEfforts.length];
+      sfx.nav();
+      state.activeEffort = next.id;
+      saveGameState(state);
+      renderApp();
+    }
+    return;
+  }
+  if (ev.code === 'BracketLeft' || ev.code === 'BracketRight') {
+    const packKeys = Object.entries(state.packs)
+      .filter(([, q]) => q > 0)
+      .map(([pk]) => pk);
+    if (packKeys.length > 1) {
+      ev.preventDefault();
+      const curIdx = Math.max(0, packKeys.indexOf(state.selectedPackKey));
+      const delta = ev.code === 'BracketRight' ? 1 : -1;
+      const nextKey = packKeys[(curIdx + delta + packKeys.length) % packKeys.length];
+      sfx.nav();
+      state.selectedPackKey = nextKey;
+      syncDeskSessionContext(deskSession, state.activeModel, activePackKind());
+      saveGameState(state);
+      renderApp();
+    }
   }
 });
 
