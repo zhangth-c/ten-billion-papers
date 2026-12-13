@@ -314,12 +314,79 @@ const jacobsDef = FAMOUS_PAPERS.find(p => p.titleEn.includes('Death and Life of 
 const jacobsCard = generatePaperCard(jacobsDef.paperId, 4);
 assert(jacobsCard.axes[1].score <= 105, 'Jane Jacobs urban critique should have modest formal Rigor');
 assert(jacobsCard.axes[2].score <= 105, 'Jane Jacobs urban critique should have modest Empirical Scale');
-assert(jacobsCard.axes[0].score >= 168 && jacobsCard.axes[5].score >= 168, 'Jane Jacobs should soar on Novelty & Zeitgeist');
-assert(jacobsCard.score >= 170, 'Jane Jacobs should retain strong UR score from signature strengths');
+assert(
+  jacobsCard.axes[0].score >= 152 && jacobsCard.axes[3].score >= 165 && jacobsCard.axes[5].score >= 145,
+  'Jane Jacobs should shine on Novelty, Clarity & Public Discourse Zeitgeist'
+);
+assert(jacobsCard.score >= 164, 'Jane Jacobs should retain UR score from signature strengths');
 
 const nosekDef = FAMOUS_PAPERS.find(p => p.titleEn.includes('Estimating the Reproducibility of Psychological Science'))!;
 const nosekCard = generatePaperCard(nosekDef.paperId, 4);
 assert(nosekCard.axes[1].score >= 160 && nosekCard.axes[2].score >= 160, '100-study replication should have high Rigor & Empirical Scale');
+assert(nosekCard.axes[0].score <= 130, 'Replication consortium should have honest moderate Novelty');
+
+// 3d. Full 6-Axis Canon Score Audit (No Uniform Hexagons, Honest NOV / MEM / EMP / RIG / CLA / CIT)
+const smallpoxDef = FAMOUS_PAPERS.find(p => p.titleEn === 'Smallpox and Its Eradication')!;
+const smallpoxCard = generatePaperCard(smallpoxDef.paperId, smallpoxDef.preferredGrade);
+assert(
+  smallpoxCard.axes[2].score >= 172 && smallpoxCard.axes[1].score >= 165,
+  `Smallpox eradication monograph should peak on EMP & RIG, got EMP=${smallpoxCard.axes[2].score}, RIG=${smallpoxCard.axes[1].score}`
+);
+assert(
+  smallpoxCard.axes[0].score <= 125 && smallpoxCard.axes[5].score <= 95 && smallpoxCard.axes[3].score <= 125,
+  `Smallpox eradication monograph must NOT inflate NOV/MEM/CLA, got NOV=${smallpoxCard.axes[0].score}, MEM=${smallpoxCard.axes[5].score}, CLA=${smallpoxCard.axes[3].score}`
+);
+assert.equal(smallpoxCard.tierKey, 'UR', 'Smallpox and Its Eradication retains UR merit via planetary EMP + RIG');
+
+const attnAuditCard = generatePaperCard(attentionDef.paperId, attentionDef.preferredGrade);
+assert(
+  attnAuditCard.axes[0].score >= 172 && attnAuditCard.axes[4].score >= 175 && attnAuditCard.axes[5].score >= 175,
+  'Attention Is All You Need should peak on Novelty, Citation & Memeability'
+);
+
+const kmDef = FAMOUS_PAPERS.find(p => p.titleEn.includes('Nonparametric Estimation from Incomplete Observations'))!;
+const kmCard = generatePaperCard(kmDef.paperId, kmDef.preferredGrade);
+assert(
+  kmCard.axes[4].score >= 174 && kmCard.axes[1].score >= 170 && kmCard.axes[2].score <= 75 && kmCard.axes[5].score <= 80,
+  `Kaplan-Meier estimator must peak on CIT & RIG with low EMP & MEM, got ${kmCard.axes.map(a => a.score).join('/')}`
+);
+
+const gotoDef = FAMOUS_PAPERS.find(p => p.titleEn.includes('Go To Statement Considered Harmful'))!;
+const gotoCard = generatePaperCard(gotoDef.paperId, gotoDef.preferredGrade);
+assert(
+  gotoCard.axes[3].score >= 168 && gotoCard.axes[5].score >= 168 && gotoCard.axes[2].score <= 60 && gotoCard.axes[1].score <= 120,
+  `Dijkstra Go To letter must peak on CLA & MEM with low EMP & moderate RIG, got ${gotoCard.axes.map(a => a.score).join('/')}`
+);
+
+const hgpDef = FAMOUS_PAPERS.find(p => p.titleEn.includes('Initial Sequencing and Analysis of the Human Genome'))!;
+const hgpCard = generatePaperCard(hgpDef.paperId, hgpDef.preferredGrade);
+assert(
+  hgpCard.axes[2].score >= 172 && hgpCard.axes[0].score <= 135 && hgpCard.axes[3].score <= 125,
+  `Human Genome consortium draft must peak on EMP with honest moderate NOV & CLA, got ${hgpCard.axes.map(a => a.score).join('/')}`
+);
+
+const krDef = FAMOUS_PAPERS.find(p => p.titleEn === 'The C Programming Language')!;
+const krCard = generatePaperCard(krDef.paperId, krDef.preferredGrade);
+assert(
+  krCard.axes[2].score <= 90 && krCard.axes[0].score <= 138 && krCard.axes[3].score >= 165,
+  `K&R C textbook must shine on Clarity without inflated Empirical Scale or 0-to-1 Novelty, got ${krCard.axes.map(a => a.score).join('/')}`
+);
+
+const canonMemScores: number[] = [];
+for (const fp of FAMOUS_PAPERS) {
+  const c = generatePaperCard(fp.paperId, fp.preferredGrade);
+  assert(
+    !c.axes.every(a => a.score >= 164),
+    `Canon work "${fp.titleEn}" (${fp.year}) should not have a flat >=164 6-axis hexagon: ${c.axes.map(a => a.score).join('/')}`
+  );
+  canonMemScores.push(c.axes[5].score);
+}
+canonMemScores.sort((a, b) => a - b);
+const medianCanonMem = canonMemScores[Math.floor(canonMemScores.length / 2)];
+assert(
+  medianCanonMem <= 75,
+  `Specialist technical canon works must not be meme-inflated (expected median MEM <= 75, got ${medianCanonMem})`
+);
 
 console.log(
   `[PASS 3] ${FAMOUS_PAPERS.length} real works verified (papers=${kindCounts.paper}, books=${kindCounts.book}, patents=${kindCounts.patent} across all ${discCounts.size} fields) + ${TROPHY_TRACKS.length} trophy tracks (${TROPHY_TRACKS.filter(t => t.category === 'prize').length} real-world prizes) + authentic historical/social radar shapes.`

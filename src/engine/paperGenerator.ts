@@ -446,8 +446,8 @@ export function generatePaperCard(
 
     const axes: AxisStat[] = AXIS_META.map((am, idx) => {
       const baseSc = famous.baseScores[idx];
-      // Only apply venue-grade polish to strong dimensions so historically modest EMP/RIG stay authentic
-      const gradeLift = baseSc >= 105 ? (effGrade - 3) * 2 : 0;
+      // Only apply extra grade lift if published above the work's own preferredGrade, preserving exact audited baseScores
+      const gradeLift = baseSc >= 120 ? Math.max(0, effGrade - famous.preferredGrade) * 2 : 0;
       const sc = clamp(baseSc + gradeLift, 20, 179);
       const rk = rankForScore(sc);
       return {
