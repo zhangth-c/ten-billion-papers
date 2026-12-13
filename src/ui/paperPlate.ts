@@ -150,9 +150,7 @@ export function mountPaperPlate(container: HTMLElement, opts: PaperPlateOptions)
 
     <div class="plate-badges-row">
       <span class="tier-badge tier-${card.tier}">${escapeHtml(card.tierKey)} · ${card.score}</span>
-      <span class="px-chip">${escapeHtml(card.disciplineCode)}<span class="mobile-hide"> · ${escapeHtml(
-    zh ? card.disciplineNameZh : card.disciplineNameEn
-  )}</span></span>
+      <span class="px-chip">${escapeHtml(zh ? card.disciplineNameZh : card.disciplineNameEn)}</span>
       <span class="px-chip">#${card.paperId.toLocaleString()}</span>
       ${card.workKind === 'book' ? `<span class="px-chip">📖 ${zh ? '典籍' : 'BOOK'}</span>` : ''}
       ${card.workKind === 'patent' ? `<span class="px-chip">⚙ ${zh ? '专利' : 'PATENT'}</span>` : ''}

@@ -1051,7 +1051,11 @@ export function renderSharePaperPng(
   ctx.fillStyle = tierHex;
   ctx.font = `bold 20px ${CJK_MONO_STACK}`;
   ctx.fillText(
-    fitCanvasSingleLine(ctx, `${card.tierKey} · SCORE ${card.score} · ${card.disciplineCode}`, fullTextW),
+    fitCanvasSingleLine(
+      ctx,
+      `${card.tierKey} · SCORE ${card.score} · ${zh ? card.disciplineNameZh : card.disciplineNameEn}`,
+      fullTextW
+    ),
     padX,
     58
   );

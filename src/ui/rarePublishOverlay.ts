@@ -48,7 +48,7 @@ export function playRarePublishSequence(opts: RarePublishOpts): Promise<void> {
           <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <span class="tier-badge tier-${tier}">${escapeHtml(card.tierKey)} · ${card.score}</span>
             <span class="px-chip" style="border-color:${escapeHtml(card.eraColor)}">${escapeHtml(
-      card.disciplineCode
+      zh ? card.disciplineNameZh : card.disciplineNameEn
     )} · ${escapeHtml(card.venue)}</span>
             <span class="px-chip" style="color:var(--ok);">+${card.impactRate}/${
       zh ? '刻' : 't'

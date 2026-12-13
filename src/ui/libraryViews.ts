@@ -86,8 +86,8 @@ function renderShelfPill(card: PaperCard, lang: Lang, getLiveCit: (key: string) 
             )}</span>`
           : ''
       }
-      <span style="font-family:var(--font-mono); font-size:11px; color:var(--ink-2);">${kindIcon}${escapeHtml(
-    card.disciplineCode
+      <span style="font-size:11px; color:var(--ink-2); white-space:nowrap;">${kindIcon}${escapeHtml(
+    zh ? card.disciplineNameZh : card.disciplineNameEn
   )}</span>
       <span class="pill-title">${escapeHtml(zh ? card.titleZh : card.titleEn)}</span>
       <span class="pill-cit tabular-nums">📚 ${formatCitationsCompact(getLiveCit(card.key), lang)}</span>
@@ -299,15 +299,25 @@ export function mountKnowledgeTreeView(
     'Society, Law & Governance',
     'Humanities, History & Arts',
   ];
+  const catEn: Record<DisciplineCategory, string> = {
+    'AI & Computing': 'AI & Computing',
+    'Math & Physics': 'Math & Physics',
+    'Engineering, Architecture & Design': 'Engineering & Design',
+    'Life & Medicine': 'Life & Medicine',
+    'Earth & Chemistry': 'Earth & Chemistry',
+    'Economics, Finance & Management': 'Economics & Business',
+    'Society, Law & Governance': 'Society & Law',
+    'Humanities, History & Arts': 'Humanities & Arts',
+  };
   const catZh: Record<DisciplineCategory, string> = {
-    'AI & Computing': '人工智能与计算科学',
-    'Math & Physics': '数理逻辑与基础物理',
-    'Engineering, Architecture & Design': '工程制造、建筑与造物设计',
-    'Life & Medicine': '生命科学、农学与临床医学',
-    'Earth & Chemistry': '地球海洋、生态与物质化学',
-    'Economics, Finance & Management': '经济金融、博弈与组织管理',
-    'Society, Law & Governance': '社会思潮、法政与传播心理',
-    'Humanities, History & Arts': '历史考古、哲学语言与艺术美学',
+    'AI & Computing': '智能与计算',
+    'Math & Physics': '数学与物理',
+    'Engineering, Architecture & Design': '工程与设计',
+    'Life & Medicine': '生命与医学',
+    'Earth & Chemistry': '地球与化学',
+    'Economics, Finance & Management': '经济与管理',
+    'Society, Law & Governance': '社会与法政',
+    'Humanities, History & Arts': '人文与艺术',
   };
 
   const wrap = document.createElement('div');
@@ -329,8 +339,8 @@ export function mountKnowledgeTreeView(
       return `
         <details class="tree-cat px-box" data-branch="${escapeHtml(cat)}" ${isOpen ? 'open' : ''}>
           <summary class="tree-cat-summary">
-            <span>🌳 <strong>${escapeHtml(zh ? catZh[cat] : cat)}</strong></span>
-            <span class="px-chip">${catCount} ${zh ? '部' : 'works'}</span>
+            <span>🌳 <strong>${escapeHtml(zh ? catZh[cat] : catEn[cat])}</strong></span>
+            <span class="px-chip tabular-nums">${catCount}</span>
           </summary>
           <div class="tree-disc-grid">
             ${discoveredDiscs
@@ -350,14 +360,11 @@ export function mountKnowledgeTreeView(
                       d.id
                     )}">
                       <div class="tree-disc-head">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
-                          <span class="px-chip">${escapeHtml(d.code)}</span>
-                          <strong style="font-size:13.5px;">${escapeHtml(
-                            zh ? d.nameZh : d.nameEn
-                          )}</strong>
-                        </div>
-                        <button type="button" class="px-btn active-toggle tree-expand-btn">
-                          ${sub.length} ${zh ? '部 · 收起 ▴' : 'works · Hide ▴'}
+                        <strong class="tree-disc-name">${escapeHtml(
+                          zh ? d.nameZh : d.nameEn
+                        )}</strong>
+                        <button type="button" class="px-btn active-toggle tree-expand-btn tabular-nums">
+                          ${sub.length} · ${zh ? '收起 ▴' : 'Hide ▴'}
                         </button>
                       </div>
                       <div class="tree-disc-all-list">
@@ -372,18 +379,13 @@ export function mountKnowledgeTreeView(
                     hasMultiple ? 'expandable' : ''
                   }" ${hasMultiple ? `data-toggle-disc="${escapeHtml(d.id)}"` : ''}>
                     <div class="tree-disc-head">
-                      <span class="px-chip">${escapeHtml(d.code)}</span>
+                      <strong class="tree-disc-name">${escapeHtml(zh ? d.nameZh : d.nameEn)}</strong>
                       ${
                         hasMultiple
-                          ? `<button type="button" class="px-chip tree-count-toggle tabular-nums">${
-                              sub.length
-                            } ${zh ? '部 ▾' : 'works ▾'}</button>`
-                          : `<span class="tabular-nums" style="font-size:12px; color:var(--ink-2);">1 ${
-                              zh ? '部' : 'work'
-                            }</span>`
+                          ? `<button type="button" class="px-chip tree-count-toggle tabular-nums">${sub.length} ▾</button>`
+                          : `<span class="tree-single-count tabular-nums">1</span>`
                       }
                     </div>
-                    <div class="tree-disc-title">${escapeHtml(zh ? d.nameZh : d.nameEn)}</div>
                     <button type="button" class="mini-paper-pill tier-border-${best.tier}" data-inspect="${escapeHtml(
                   best.key
                 )}" style="width:100%;">
@@ -531,7 +533,9 @@ export function renderGridCardsInto(
     item.innerHTML = `
       <div class="pgc-top">
         <span class="tier-badge tier-${card.tier}">${escapeHtml(card.tierKey)} · ${card.score}</span>
-        <span class="pgc-year tabular-nums">${kindIcon}${escapeHtml(card.disciplineCode)}</span>
+        <span class="pgc-year">${kindIcon}${escapeHtml(
+      zh ? card.disciplineNameZh : card.disciplineNameEn
+    )}</span>
       </div>
       <div class="pgc-canvas-wrap">
         <canvas class="pixel-canvas pgc-canvas"></canvas>

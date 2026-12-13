@@ -183,14 +183,38 @@ assert(
   `Expected >= 750 econ/social/law/humanities/public-health canon works, got ${socialAndHealthCanonCount}`
 );
 assert.equal(discCounts.size, 90, `All 90 disciplines must have real historical works, got ${discCounts.size}`);
+const seenDiscEn = new Set<string>();
+const seenDiscZh = new Set<string>();
 for (const d of DISCIPLINES) {
   const cnt = discCounts.get(d.id) ?? 0;
   assert(cnt >= 10, `Discipline ${d.id} (${d.nameEn}) has only ${cnt} canon works (expected >= 10)`);
+  assert(
+    d.nameEn.length <= 26 && !d.nameEn.includes(','),
+    `Field nameEn "${d.nameEn}" (${d.id}) must be concise without comma-list bloat`
+  );
+  assert(
+    d.nameZh.length <= 7 && !d.nameZh.includes('、'),
+    `Field nameZh "${d.nameZh}" (${d.id}) must be concise without list bloat`
+  );
+  assert(!seenDiscEn.has(d.nameEn), `Duplicate field nameEn: ${d.nameEn}`);
+  assert(!seenDiscZh.has(d.nameZh), `Duplicate field nameZh: ${d.nameZh}`);
+  seenDiscEn.add(d.nameEn);
+  seenDiscZh.add(d.nameZh);
 }
 assert(TROPHY_TRACKS.length >= 80, `Expected >= 80 trophy tracks, got ${TROPHY_TRACKS.length}`);
+const prizeTracks = TROPHY_TRACKS.filter(t => t.category === 'prize');
+assert(prizeTracks.length >= 64, 'Expected >= 64 real-world field prizes');
+for (const tr of prizeTracks) {
+  assert(
+    /\b(Prize|Award|Medal)\b/.test(tr.nameEn) && !/\bEng\./.test(tr.nameEn),
+    `Prize "${tr.nameEn}" (${tr.id}) must carry its full unabbreviated award title`
+  );
+}
+const stylesCssText = fs.readFileSync(path.resolve('src/styles.css'), 'utf8');
+const awardTitleBlock = stylesCssText.match(/\.award-card-title\s*\{[^}]*\}/);
 assert(
-  TROPHY_TRACKS.filter(t => t.category === 'prize').length >= 64,
-  'Expected >= 64 real-world field prizes'
+  awardTitleBlock && !awardTitleBlock[0].includes('ellipsis') && !awardTitleBlock[0].includes('nowrap'),
+  '.award-card-title must not truncate award names with nowrap/ellipsis'
 );
 const attentionDef = FAMOUS_PAPERS.find(p => p.titleEn === 'Attention Is All You Need')!;
 assert(attentionDef);

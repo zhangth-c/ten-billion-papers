@@ -1434,7 +1434,7 @@ function mountLibraryView(container: HTMLElement): void {
       return false;
     }
     if (qLower) {
-      const hay = `${c.titleEn} ${c.titleZh} ${c.authors} ${c.venue} ${c.disciplineCode} ${c.annotationEn} ${c.annotationZh}`.toLowerCase();
+      const hay = `${c.titleEn} ${c.titleZh} ${c.authors} ${c.venue} ${c.disciplineCode} ${c.disciplineNameEn} ${c.disciplineNameZh} ${c.annotationEn} ${c.annotationZh}`.toLowerCase();
       if (!hay.includes(qLower)) return false;
     }
     return true;
@@ -1774,34 +1774,32 @@ function mountAwardsView(container: HTMLElement): void {
             <div class="px-box award-track-card" style="background:var(--bg-2); border-color:${
               tierDone > 0 ? accent : 'var(--line)'
             };">
-              <div class="award-card-top">
-                <div class="award-card-name-wrap">
-                  <span class="award-card-icon">${tr.icon}</span>
-                  <strong class="award-card-title">${escapeHtml(
-                    zh ? tr.nameZh : tr.nameEn
-                  )}</strong>
-                </div>
-                <div class="award-card-right">
-                  <span class="award-tier-dots">${dotsHtml}</span>
-                  <span class="tabular-nums award-card-prog" style="color:${
-                    isMastered ? accent : 'var(--ink-2)'
-                  };">${
-                    isMastered
-                      ? `★ ${formatCitationsCompact(curVal, state.lang)}`
-                      : `${formatCitationsCompact(curVal, state.lang)}/${formatCitationsCompact(
-                          nextTier.goal,
-                          state.lang
-                        )}`
-                  }</span>
-                </div>
+              <div class="award-card-name-wrap">
+                <span class="award-card-icon">${tr.icon}</span>
+                <strong class="award-card-title">${escapeHtml(
+                  zh ? tr.nameZh : tr.nameEn
+                )}</strong>
               </div>
 
               <div class="award-card-desc">
                 ${escapeHtml(zh ? tr.descZh : tr.descEn)}
               </div>
 
-              <div class="meter-track award-card-meter">
-                <div class="meter-fill-draft" style="width:${pct}%; background:${accent};"></div>
+              <div class="award-card-progress-row">
+                <span class="award-tier-dots">${dotsHtml}</span>
+                <div class="meter-track award-card-meter">
+                  <div class="meter-fill-draft" style="width:${pct}%; background:${accent};"></div>
+                </div>
+                <span class="tabular-nums award-card-prog" style="color:${
+                  isMastered ? accent : 'var(--ink-2)'
+                };">${
+                  isMastered
+                    ? `★ ${formatCitationsCompact(curVal, state.lang)}`
+                    : `${formatCitationsCompact(curVal, state.lang)}/${formatCitationsCompact(
+                        nextTier.goal,
+                        state.lang
+                      )}`
+                }</span>
               </div>
             </div>
           `;
