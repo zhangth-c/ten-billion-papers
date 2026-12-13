@@ -55,8 +55,10 @@ import {
   totalQueuedPacks,
 } from '../src/state/store.ts';
 import {
+  fitCanvasSingleLine,
   PUB_PLATE_IDS,
   resolvePublicationPlateId,
+  wrapCanvasLines,
 } from '../src/visuals/pixelPaperFigure.ts';
 import { evaluateAndAwardTrophies, TROPHY_TRACKS } from '../src/state/trophies.ts';
 
@@ -422,6 +424,82 @@ assert(
   seenPlates.size >= 33,
   `Expected famous works to span >= 33 distinct publication plates, got ${seenPlates.size}`
 );
+
+// Verify PNG Export Canvas Text Wrapping (zero CJK/Latin overflow into QR/DOI Seal across all 2,787 canon + procedural works)
+function makeMockMeasureCtx(fontPx: number): Pick<CanvasRenderingContext2D, 'measureText'> {
+  return {
+    measureText(str: string): TextMetrics {
+      let w = 0;
+      for (const ch of Array.from(str)) {
+        const cp = ch.codePointAt(0) ?? 0;
+        // Full-width CJK / punctuation vs half-width Latin/digits
+        w += cp > 0x2e7f ? fontPx * 1.04 : fontPx * 0.6;
+      }
+      return { width: w } as TextMetrics;
+    },
+  };
+}
+const mockTitleCtx = makeMockMeasureCtx(21);
+const mockBodyCtx = makeMockMeasureCtx(13.5);
+const mockAnnCtx = makeMockMeasureCtx(12.5);
+const QR_LEFT_TEXT_MAX_W = 366; // padX=38 -> max x=404, 26px gutter before QR quiet zone at x=430
+const FULL_TEXT_MAX_W = 524;
+
+for (let i = 0; i < FAMOUS_PAPERS.length; i++) {
+  const fp = FAMOUS_PAPERS[i];
+  const card = generatePaperCard(fp.paperId, fp.preferredGrade);
+  for (const t of [card.titleZh, card.titleEn]) {
+    const lines = wrapCanvasLines(mockTitleCtx, t, FULL_TEXT_MAX_W, 3);
+    assert(lines.length <= 3, `Title exceeded 3 lines: ${t}`);
+    for (const ln of lines) {
+      assert(
+        mockTitleCtx.measureText(ln).width <= FULL_TEXT_MAX_W + 0.01,
+        `Title line overflowed frame (${mockTitleCtx.measureText(ln).width} > ${FULL_TEXT_MAX_W}): ${ln}`
+      );
+    }
+  }
+  for (const abs of [card.abstractZh, card.abstractEn]) {
+    const lines = wrapCanvasLines(mockBodyCtx, abs, QR_LEFT_TEXT_MAX_W, 3);
+    assert(lines.length <= 3, `Abstract exceeded 3 lines`);
+    for (const ln of lines) {
+      assert(
+        mockBodyCtx.measureText(ln).width <= QR_LEFT_TEXT_MAX_W + 0.01,
+        `Abstract line overflowed into QR seal (${mockBodyCtx.measureText(ln).width.toFixed(1)} > ${QR_LEFT_TEXT_MAX_W}): ${ln}`
+      );
+    }
+  }
+  for (const ann of [card.annotationZh, card.annotationEn]) {
+    const lines = wrapCanvasLines(mockAnnCtx, ann, QR_LEFT_TEXT_MAX_W, 3);
+    assert(lines.length <= 3, `Annotation exceeded 3 lines`);
+    for (const ln of lines) {
+      assert(
+        mockAnnCtx.measureText(ln).width <= QR_LEFT_TEXT_MAX_W + 0.01,
+        `Annotation line overflowed into QR seal (${mockAnnCtx.measureText(ln).width.toFixed(1)} > ${QR_LEFT_TEXT_MAX_W}): ${ln}`
+      );
+    }
+  }
+  const venueClamped = fitCanvasSingleLine(
+    mockBodyCtx,
+    `${card.venue} · ${card.gradeLabelZh}`,
+    FULL_TEXT_MAX_W
+  );
+  assert(
+    mockBodyCtx.measureText(venueClamped).width <= FULL_TEXT_MAX_W + 0.01,
+    `Single-line venue clamp overflowed: ${venueClamped}`
+  );
+}
+for (let p = 0; p < 240; p++) {
+  const pid = 1 + Math.floor((p / 240) * (TOTAL_PAPERS - 1));
+  const pCard = generatePaperCard(pid, p % 5);
+  for (const txt of [pCard.abstractZh, pCard.annotationZh]) {
+    for (const ln of wrapCanvasLines(mockBodyCtx, txt, QR_LEFT_TEXT_MAX_W, 3)) {
+      assert(
+        mockBodyCtx.measureText(ln).width <= QR_LEFT_TEXT_MAX_W + 0.01,
+        `Procedural CJK text overflowed into QR seal: ${ln}`
+      );
+    }
+  }
+}
 for (let lv = 2; lv <= 220; lv++) {
   assert(citationsRequiredForLevel(lv) > citationsRequiredForLevel(lv - 1));
   assert.equal(computeLevelFromCitations(citationsRequiredForLevel(lv)).lv, lv);

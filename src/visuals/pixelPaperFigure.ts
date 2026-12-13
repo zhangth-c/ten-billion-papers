@@ -901,27 +901,117 @@ export function paintPixelPackIcon(
   ctx.putImageData(new ImageData(B.data, W, H), 0, 0);
 }
 
-function wrapCanvasLines(
-  ctx: CanvasRenderingContext2D,
+const CJK_SANS_STACK =
+  '"Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+const CJK_TITLE_STACK =
+  '"Space Grotesk", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+const CJK_MONO_STACK =
+  '"JetBrains Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace';
+
+export function fitCanvasSingleLine(
+  ctx: Pick<CanvasRenderingContext2D, 'measureText'>,
+  text: string,
+  maxWidth: number
+): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean || ctx.measureText(clean).width <= maxWidth) return clean;
+  const chars = Array.from(clean);
+  let lo = 0;
+  let hi = chars.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const candidate = `${chars.slice(0, mid).join('').trimEnd()}…`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo > 0 ? `${chars.slice(0, lo).join('').trimEnd()}…` : '…';
+}
+
+export function wrapCanvasLines(
+  ctx: Pick<CanvasRenderingContext2D, 'measureText'>,
   text: string,
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.includes(' ') ? text.split(/\s+/) : Array.from(text);
-  const joiner = text.includes(' ') ? ' ' : '';
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized || maxLines <= 0) return [];
+
+  // Hybrid CJK + Latin tokenizer: keeps ASCII words intact while allowing per-character wrapping
+  // on CJK text (even when mixed with spaces/numbers/English) and binding CJK opening/closing punctuation.
+  const tokens =
+    normalized.match(
+      /\s+|[（《「『【“‘〈]*(?:[A-Za-z0-9_@#%$€£¥+='’-]+(?:[./:-][A-Za-z0-9_]+)*|[^\s])[，。、；：？！）》」』】”’〉%‰]*/gu
+    ) ?? Array.from(normalized);
+
   const lines: string[] = [];
   let cur = '';
-  for (const w of words) {
-    const next = cur ? `${cur}${joiner}${w}` : w;
-    if (ctx.measureText(next).width <= maxWidth || !cur) {
-      cur = next;
+  let truncated = false;
+
+  const pushLine = (line: string): boolean => {
+    lines.push(line.trimEnd());
+    return lines.length >= maxLines;
+  };
+
+  for (const tok of tokens) {
+    if (tok.trim() === '') {
+      if (cur && !cur.endsWith(' ')) {
+        cur += ' ';
+      }
+      continue;
+    }
+
+    // Split any single oversized token by code point so no line can ever exceed maxWidth
+    if (ctx.measureText(tok).width > maxWidth) {
+      for (const ch of Array.from(tok)) {
+        const cand = cur + ch;
+        if (!cur || ctx.measureText(cand).width <= maxWidth) {
+          cur = cand;
+        } else {
+          if (pushLine(cur)) {
+            truncated = true;
+            cur = '';
+            break;
+          }
+          cur = ch;
+        }
+      }
+      if (truncated) break;
+      continue;
+    }
+
+    const candidate = cur + tok;
+    if (!cur) {
+      cur = tok;
+    } else if (ctx.measureText(candidate).width <= maxWidth) {
+      cur = candidate;
     } else {
-      lines.push(cur);
-      cur = w;
-      if (lines.length >= maxLines) break;
+      if (pushLine(cur)) {
+        truncated = true;
+        cur = '';
+        break;
+      }
+      cur = tok;
     }
   }
-  if (cur && lines.length < maxLines) lines.push(cur);
+
+  if (!truncated && cur.trim()) {
+    lines.push(cur.trimEnd());
+  }
+
+  if (truncated && lines.length > 0) {
+    const lastIdx = lines.length - 1;
+    let last = lines[lastIdx].replace(/[，、；：,.!?;:\s]+$/u, '');
+    while (last.length > 0 && ctx.measureText(`${last}…`).width > maxWidth) {
+      const cps = Array.from(last);
+      cps.pop();
+      last = cps.join('').trimEnd();
+    }
+    lines[lastIdx] = last ? `${last}…` : '…';
+  }
+
   return lines;
 }
 
@@ -937,6 +1027,9 @@ export function renderSharePaperPng(
 
   const W = 600;
   const H = 840;
+  const padX = 38;
+  const fullTextW = W - padX * 2; // 524px
+
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -956,12 +1049,20 @@ export function renderSharePaperPng(
 
   // Top Header Strip
   ctx.fillStyle = tierHex;
-  ctx.font = 'bold 20px "JetBrains Mono", monospace';
-  ctx.fillText(`${card.tierKey} · SCORE ${card.score} · ${card.disciplineCode}`, 38, 58);
+  ctx.font = `bold 20px ${CJK_MONO_STACK}`;
+  ctx.fillText(
+    fitCanvasSingleLine(ctx, `${card.tierKey} · SCORE ${card.score} · ${card.disciplineCode}`, fullTextW),
+    padX,
+    58
+  );
 
   ctx.fillStyle = '#8a96ad';
-  ctx.font = '600 14px "JetBrains Mono", monospace';
-  ctx.fillText(`10 BILLION PAPERS · ID #${card.paperId.toLocaleString()}`, 38, 82);
+  ctx.font = `600 14px ${CJK_MONO_STACK}`;
+  ctx.fillText(
+    fitCanvasSingleLine(ctx, `10 BILLION PAPERS · ID #${card.paperId.toLocaleString()}`, fullTextW),
+    padX,
+    82
+  );
 
   // Crisp Pixel Publication Illustration (448 x 272)
   const plateId = resolvePublicationPlateId(card);
@@ -980,65 +1081,89 @@ export function renderSharePaperPng(
 
   // Paper Title
   ctx.fillStyle = '#f3efe6';
-  ctx.font = 'bold 22px "Space Grotesk", "Inter", sans-serif';
-  const titleLines = wrapCanvasLines(ctx, zh ? card.titleZh : card.titleEn, W - 76, 3);
-  let yCursor = 406;
+  ctx.font = `bold 21px ${CJK_TITLE_STACK}`;
+  const titleLines = wrapCanvasLines(ctx, zh ? card.titleZh : card.titleEn, fullTextW, 3);
+  let yCursor = 402;
   for (const line of titleLines) {
-    ctx.fillText(line, 38, yCursor);
-    yCursor += 28;
+    ctx.fillText(line, padX, yCursor);
+    yCursor += 27;
   }
 
-  // Authors & Hypothetical Venue
+  // Authors & Hypothetical Venue (pixel-measured single-line clamp so CJK never overflows right border)
   ctx.fillStyle = '#e0a646';
-  ctx.font = '600 15px "Inter", sans-serif';
-  ctx.fillText(`${zh ? '作者' : 'Author'}: ${card.authors}`.slice(0, 66), 38, yCursor + 6);
+  ctx.font = `600 15px ${CJK_SANS_STACK}`;
+  ctx.fillText(
+    fitCanvasSingleLine(ctx, `${zh ? '作者' : 'Author'}: ${card.authors}`, fullTextW),
+    padX,
+    yCursor + 4
+  );
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '500 14px "JetBrains Mono", monospace';
-  ctx.fillText(`${card.venue} · ${zh ? card.gradeLabelZh : card.gradeLabelEn}`.slice(0, 62), 38, yCursor + 28);
+  ctx.font = `500 13.5px ${CJK_MONO_STACK}`;
+  ctx.fillText(
+    fitCanvasSingleLine(ctx, `${card.venue} · ${zh ? card.gradeLabelZh : card.gradeLabelEn}`, fullTextW),
+    padX,
+    yCursor + 25
+  );
 
   // Citation Impact Box
-  const boxY = 536;
+  const boxY = 532;
+  const boxInnerW = fullTextW - 32;
   ctx.fillStyle = '#1b2334';
-  ctx.fillRect(38, boxY, W - 76, 62);
+  ctx.fillRect(padX, boxY, fullTextW, 62);
   ctx.strokeStyle = '#334155';
-  ctx.strokeRect(38, boxY, W - 76, 62);
+  ctx.strokeRect(padX, boxY, fullTextW, 62);
 
   ctx.fillStyle = '#34d399';
-  ctx.font = 'bold 18px "JetBrains Mono", monospace';
-  ctx.fillText(
-    zh
-      ? `引用数: ${formatCitationsCompact(liveCitations, 'zh')} (+${card.impactRate}/刻)`
-      : `Cited by ${formatCitationsCompact(liveCitations, 'en')} (+${card.impactRate}/tick)`,
-    54,
-    boxY + 26
-  );
+  ctx.font = `bold 18px ${CJK_MONO_STACK}`;
+  const citHeadline = zh
+    ? `引用数: ${formatCitationsCompact(liveCitations, 'zh')} (+${card.impactRate}/刻)`
+    : `Cited by ${formatCitationsCompact(liveCitations, 'en')} (+${card.impactRate}/tick)`;
+  ctx.fillText(fitCanvasSingleLine(ctx, citHeadline, boxInnerW), padX + 16, boxY + 25);
+
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 13px "JetBrains Mono", monospace';
-  const axesSummary = card.axes.map(a => `${zh ? a.shortZh : a.shortEn}:${a.score}`).join('  ');
-  ctx.fillText(axesSummary, 54, boxY + 48);
+  const axesSummary = card.axes
+    .map(a => `${zh ? a.shortZh : a.shortEn}:${a.score}`)
+    .join(zh ? ' ' : '  ');
+  for (const sz of [13, 12, 11, 10.5]) {
+    ctx.font = `600 ${sz}px ${CJK_MONO_STACK}`;
+    if (ctx.measureText(axesSummary).width <= boxInnerW) break;
+  }
+  ctx.fillText(fitCanvasSingleLine(ctx, axesSummary, boxInnerW), padX + 16, boxY + 47);
 
-  // Abstract + Annotation excerpt (left of 12x12 pixel DOI seal)
-  ctx.fillStyle = '#c6cfdf';
-  ctx.font = '400 13.5px "Inter", sans-serif';
-  const absLines = wrapCanvasLines(ctx, zh ? card.abstractZh : card.abstractEn, 368, 3);
-  absLines.forEach((ln, idx) => {
-    ctx.fillText(ln, 38, 628 + idx * 20);
-  });
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'italic 12.5px "Inter", sans-serif';
-  const annLines = wrapCanvasLines(ctx, zh ? card.annotationZh : card.annotationEn, 368, 2);
-  annLines.forEach((ln, idx) => {
-    ctx.fillText(ln, 38, 696 + idx * 18);
-  });
-
-  // 12x12 Binary Pixel Matrix DOI Seal (14x14 with 1-cell solid black finder border for readDoiSealFromImage!)
+  // DOI Seal geometry computed upfront so left text column strictly respects a 26px gutter before the white quiet zone
   const cell = 9;
   const sealSize = 14 * cell; // 126x126
-  const sx0 = W - 38 - sealSize;
+  const sx0 = W - padX - sealSize; // 436
   const sy0 = 620;
+  const quietPad = 6; // quiet zone starts at x = 430
+  const textColMaxW = sx0 - quietPad - 26 - padX; // 366px (x: 38..404, leaving 26px clear margin before QR quiet zone)
+
+  // Abstract + Annotation excerpt (hard-clipped to left column so glyphs can never intrude into QR quiet zone)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(padX - 2, 606, sx0 - quietPad - 16 - (padX - 2), 156);
+  ctx.clip();
+
+  ctx.fillStyle = '#c6cfdf';
+  ctx.font = `400 13.5px ${CJK_SANS_STACK}`;
+  const absLines = wrapCanvasLines(ctx, zh ? card.abstractZh : card.abstractEn, textColMaxW, 3);
+  absLines.forEach((ln, idx) => {
+    ctx.fillText(ln, padX, 628 + idx * 20);
+  });
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `${zh ? '400' : 'italic'} 12.5px ${CJK_SANS_STACK}`;
+  const annLines = wrapCanvasLines(ctx, zh ? card.annotationZh : card.annotationEn, textColMaxW, 3);
+  annLines.forEach((ln, idx) => {
+    ctx.fillText(ln, padX, 696 + idx * 18);
+  });
+
+  ctx.restore();
+
+  // 12x12 Binary Pixel Matrix DOI Seal (14x14 with 1-cell solid black finder border for readDoiSealFromImage!)
   // White quiet zone around black finder border
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(sx0 - 6, sy0 - 6, sealSize + 12, sealSize + 12);
+  ctx.fillRect(sx0 - quietPad, sy0 - quietPad, sealSize + quietPad * 2, sealSize + quietPad * 2);
   // Solid black border (lum < 75 so flood-fill scanner locks onto exact bounding box!)
   ctx.fillStyle = '#080a0f';
   ctx.fillRect(sx0, sy0, sealSize, sealSize);
@@ -1054,8 +1179,8 @@ export function renderSharePaperPng(
 
   // Bottom Seal Code Footer
   ctx.fillStyle = '#e0a646';
-  ctx.font = 'bold 14px "JetBrains Mono", monospace';
-  ctx.fillText(`DOI SEAL: ${sealCode}`, 38, 792);
+  ctx.font = `bold 14px ${CJK_MONO_STACK}`;
+  ctx.fillText(fitCanvasSingleLine(ctx, `DOI SEAL: ${sealCode}`, fullTextW), padX, 792);
 
   return { dataUrl: c.toDataURL('image/png'), sealCode };
 }
